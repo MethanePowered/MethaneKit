@@ -4,19 +4,22 @@ Code of these modules is located in `Methane::Platform` namespace.
 
 Platform modules are grouped by platform support, similar to [Graphics RHI](../Graphics/RHI) modules:
 
-| Group                    | Namespace                    | Content                                                          |
-|--------------------------|------------------------------|------------------------------------------------------------------|
-| [Interfaces](Interfaces) | `Methane::Platform`          | Public interfaces and settings structures with no implementation  |
-| [Base](Base)             | `Methane::Platform::Base`    | Platform-independent base implementations used by all platforms   |
-| [Common](Common)         | `Methane::Platform`          | Fully platform-independent implementations                        |
-| [Windows](Windows)       | `Methane::Platform::Windows` | Windows-specific implementations                                  |
-| [Linux](Linux)           | `Methane::Platform::Linux`   | Linux-specific implementations                                    |
-| [MacOS](MacOS)           | `Methane::Platform::MacOS`   | MacOS-specific implementations                                    |
-| [iOS](iOS)               | `Methane::Platform::iOS`     | iOS / tvOS-specific implementations                               |
-| [Apple](Apple)           | `Methane::Platform::Apple`   | Implementations shared by all Apple platforms                     |
-| [Impl](Impl)             | `Methane::Platform`          | Final implementation modules binding the groups above together    |
+| Group                        | Namespace                    | Content                                                         |
+|------------------------------|------------------------------|-----------------------------------------------------------------|
+| [Interfaces](Interfaces)     | `Methane::Platform`          | Public interfaces and settings structures with no implementation |
+| [Base](Base)                 | `Methane::Platform::Base`    | Platform-independent base implementations used by all platforms  |
+| [Common](Common)             | `Methane::Platform`          | Fully platform-independent implementations                       |
+| [Windows](Windows)           | `Methane::Platform::Windows` | Windows-specific implementations                                 |
+| [Linux](Linux)               | `Methane::Platform::Linux`   | Linux-specific implementations                                   |
+| [Apple](Apple)               | `Methane::Platform::Apple`   | Implementations shared by all Apple platforms                    |
+| [Apple/MacOS](Apple/MacOS)   | `Methane::Platform::MacOS`   | MacOS-specific implementations                                   |
+| [Apple/iOS](Apple/iOS)       | `Methane::Platform::iOS`     | iOS / tvOS-specific implementations                              |
+| [Impl](Impl)                 | `Methane::Platform`          | Final implementation modules binding the groups above together   |
 
-Exactly one platform group is added to the build by [CMakeLists.txt](CMakeLists.txt), chosen by the target platform.
+Exactly one platform group is added to the build by [CMakeLists.txt](CMakeLists.txt), chosen by the target platform;
+on Apple platforms [Apple/CMakeLists.txt](Apple/CMakeLists.txt) additionally picks `MacOS` or `iOS` on top of the
+shared `Apple` modules.
+
 Only the `Impl` group targets are intended to be linked from other domains: `MethanePlatformApp`,
 `MethanePlatformAppView`, `MethanePlatformInputKeyboard` and `MethanePlatformUtils`.
 
@@ -27,28 +30,28 @@ Only the `Impl` group targets are intended to be linked from other domains: `Met
 Application platform-abstraction class and platform-specific implementations —
 see [Platform App description](Impl/App/README.md) for details.
 
-| Module                           | CMake Target                |
-|----------------------------------|-----------------------------|
-| [Interfaces/App](Interfaces/App) | MethanePlatformAppInterface |
-| [Base/App](Base/App)             | MethanePlatformAppBase      |
-| [Common/App](Common/App)         | MethanePlatformAppCommon    |
-| [Windows/App](Windows/App)       | MethanePlatformAppWindows   |
-| [Linux/App](Linux/App)           | MethanePlatformAppLinux     |
-| [MacOS/App](MacOS/App)           | MethanePlatformAppMacOS     |
-| [iOS/App](iOS/App)               | MethanePlatformAppIOS       |
-| [Impl/App](Impl/App)             | MethanePlatformApp          |
+| Module                                   | CMake Target                |
+|------------------------------------------|-----------------------------|
+| [Interfaces/App](Interfaces/App)         | MethanePlatformAppInterface |
+| [Base/App](Base/App)                     | MethanePlatformAppBase      |
+| [Common/App](Common/App)                 | MethanePlatformAppCommon    |
+| [Windows/App](Windows/App)               | MethanePlatformAppWindows   |
+| [Linux/App](Linux/App)                   | MethanePlatformAppLinux     |
+| [Apple/MacOS/App](Apple/MacOS/App)       | MethanePlatformAppMacOS     |
+| [Apple/iOS/App](Apple/iOS/App)           | MethanePlatformAppIOS       |
+| [Impl/App](Impl/App)                     | MethanePlatformApp          |
 
 ### AppView
 
 Application view and environment platform-abstraction classes.
 
-| Module                             | CMake Target                  |
-|------------------------------------|-------------------------------|
-| [Windows/AppView](Windows/AppView) | MethanePlatformAppViewWindows |
-| [Linux/AppView](Linux/AppView)     | MethanePlatformAppViewLinux   |
-| [MacOS/AppView](MacOS/AppView)     | MethanePlatformAppViewMacOS   |
-| [iOS/AppView](iOS/AppView)         | MethanePlatformAppViewIOS     |
-| [Impl/AppView](Impl/AppView)       | MethanePlatformAppView        |
+| Module                                       | CMake Target                  |
+|----------------------------------------------|-------------------------------|
+| [Windows/AppView](Windows/AppView)           | MethanePlatformAppViewWindows |
+| [Linux/AppView](Linux/AppView)               | MethanePlatformAppViewLinux   |
+| [Apple/MacOS/AppView](Apple/MacOS/AppView)   | MethanePlatformAppViewMacOS   |
+| [Apple/iOS/AppView](Apple/iOS/AppView)       | MethanePlatformAppViewIOS     |
+| [Impl/AppView](Impl/AppView)                 | MethanePlatformAppView        |
 
 ### Input
 
@@ -59,7 +62,7 @@ Application input with mouse and keyboard and platform-specific handling impleme
 | [Base/Input/Keyboard](Base/Input/Keyboard)                      | MethanePlatformInputKeyboardBase      |
 | [Windows/Input/Keyboard](Windows/Input/Keyboard)                | MethanePlatformInputKeyboardWindows   |
 | [Linux/Input/Keyboard](Linux/Input/Keyboard)                    | MethanePlatformInputKeyboardLinux     |
-| [MacOS/Input/Keyboard](MacOS/Input/Keyboard)                    | MethanePlatformInputKeyboardMacOS     |
+| [Apple/MacOS/Input/Keyboard](Apple/MacOS/Input/Keyboard)        | MethanePlatformInputKeyboardMacOS     |
 | [Impl/Input/Keyboard](Impl/Input/Keyboard)                      | MethanePlatformInputKeyboard          |
 | [Common/Input/Mouse](Common/Input/Mouse)                        | MethanePlatformInputMouse             |
 | [Common/Input/Controllers](Common/Input/Controllers)            | MethanePlatformInputControllers       |

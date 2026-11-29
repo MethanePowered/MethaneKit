@@ -1,16 +1,15 @@
-set(TARGET MethanePlatformAppViewMacOS)
+set(TARGET MethanePlatformInputKeyboardMacOS)
 
 include(MethaneModules)
 
-get_module_dirs("Methane/Platform")
+get_module_dirs("Methane/Platform/Input")
 
 list(APPEND HEADERS
-    ${INCLUDE_PLATFORM_OS_DIR}/AppEnvironment.hh
-    ${INCLUDE_PLATFORM_OS_DIR}/AppViewMetal.hh
+    ${INCLUDE_PLATFORM_OS_DIR}/Keyboard.h
 )
 
 list(APPEND SOURCES
-    ${SOURCES_PLATFORM_OS_DIR}/AppViewMetal.mm
+    ${SOURCES_PLATFORM_OS_DIR}/Keyboard.mm
 )
 
 add_library(${TARGET} STATIC
@@ -20,19 +19,19 @@ add_library(${TARGET} STATIC
 
 target_link_libraries(${TARGET}
     PUBLIC
+        MethanePlatformInputKeyboardBase
         "-framework AppKit"
-        "-framework Metal"
-        "-framework QuartzCore"
     PRIVATE
         MethaneBuildOptions
+        MethaneCommonPrecompiledHeaders
+        MethanePrimitives
         MethaneInstrumentation
-        MethaneDataTypes
+        magic_enum
 )
 
-target_compile_definitions(${TARGET}
-    PRIVATE
-        $<$<BOOL:${METHANE_GPU_INSTRUMENTATION_ENABLED}>:METHANE_GPU_INSTRUMENTATION_ENABLED>
-)
+if(METHANE_PRECOMPILED_HEADERS_ENABLED)
+    target_precompile_headers(${TARGET} REUSE_FROM MethaneCommonPrecompiledHeaders)
+endif()
 
 target_include_directories(${TARGET}
     PRIVATE
@@ -41,11 +40,11 @@ target_include_directories(${TARGET}
         Include
 )
 
-# Disable precompiled headers, enable ARC and weak Objective-C references:
+# Disable precompiled headers and enable ARC for Objective-C sources:
 set_source_files_properties(
     ${SOURCES}
     PROPERTIES
-        COMPILE_FLAGS "-fobjc-arc -fobjc-weak"
+        COMPILE_FLAGS -fobjc-arc
         SKIP_PRECOMPILE_HEADERS ON
 )
 
@@ -53,7 +52,7 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${HEADERS} ${SOURCES})
 
 set_target_properties(${TARGET}
     PROPERTIES
-        FOLDER Modules/Platform/MacOS
+        FOLDER Modules/Platform/Apple/MacOS/Input
         PUBLIC_HEADER "${HEADERS}"
 )
 

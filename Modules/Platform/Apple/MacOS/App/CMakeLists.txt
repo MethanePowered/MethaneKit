@@ -1,4 +1,4 @@
-set(TARGET MethanePlatformAppIOS)
+set(TARGET MethanePlatformAppMacOS)
 
 include(MethaneModules)
 
@@ -8,12 +8,14 @@ list(APPEND HEADERS
     ${INCLUDE_PLATFORM_OS_DIR}/App.hh
     ${SOURCES_PLATFORM_OS_DIR}/AppDelegate.hh
     ${SOURCES_PLATFORM_OS_DIR}/AppViewController.hh
+    ${SOURCES_PLATFORM_OS_DIR}/WindowDelegate.hh
 )
 
 list(APPEND SOURCES
     ${SOURCES_PLATFORM_OS_DIR}/App.mm
     ${SOURCES_PLATFORM_OS_DIR}/AppDelegate.mm
     ${SOURCES_PLATFORM_OS_DIR}/AppViewController.mm
+    ${SOURCES_PLATFORM_OS_DIR}/WindowDelegate.mm
 )
 
 add_library(${TARGET} STATIC
@@ -24,8 +26,9 @@ add_library(${TARGET} STATIC
 target_link_libraries(${TARGET}
     PUBLIC
         MethanePlatformAppBase
-        MethanePlatformAppViewIOS
-        "-framework UIKit"
+        MethanePlatformAppViewMacOS
+        MethanePlatformInputKeyboardMacOS
+        "-framework AppKit"
     PRIVATE
         MethaneBuildOptions
         MethaneCommonPrecompiledHeaders
@@ -64,7 +67,7 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${HEADERS} ${SOURCES})
 
 set_target_properties(${TARGET}
     PROPERTIES
-        FOLDER Modules/Platform/iOS
+        FOLDER Modules/Platform/Apple/MacOS
         PUBLIC_HEADER "${HEADERS}"
 )
 

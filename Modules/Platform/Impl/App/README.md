@@ -6,20 +6,20 @@ Graphics rendering infrastructure itself is split into derived class defined in 
 Platform application modules are grouped by platform support, similar to [Graphics RHI](../../../Graphics/RHI):
 
 ```
-Interfaces/App ──> Base/App ──> { Windows | Linux | MacOS | iOS }/App ──> Impl/App
-                                                                Common/App ──┘
+Interfaces/App ──> Base/App ──> { Windows | Linux | Apple/MacOS | Apple/iOS }/App ──> Impl/App
+                                                                           Common/App ──┘
 ```
 
-| Module                                                 | CMake Target                 | Description                                 |
-|--------------------------------------------------------|------------------------------|---------------------------------------------|
-| [Interfaces/App](../../Interfaces/App)                 | MethanePlatformAppInterface  | `Platform::IApp` interface and app settings |
-| [Base/App](../../Base/App)                             | MethanePlatformAppBase       | `Platform::Base::App` implementation        |
-| [Windows/App](../../Windows/App)                       | MethanePlatformAppWindows    | `Platform::Windows::App` implementation     |
-| [Linux/App](../../Linux/App)                           | MethanePlatformAppLinux      | `Platform::Linux::App` implementation       |
-| [MacOS/App](../../MacOS/App)                           | MethanePlatformAppMacOS      | `Platform::MacOS::App` implementation       |
-| [iOS/App](../../iOS/App)                               | MethanePlatformAppIOS        | `Platform::iOS::App` implementation         |
-| [Common/App](../../Common/App)                         | MethanePlatformAppCommon     | `Platform::AppController` implementation    |
-| [Impl/App](.)                                          | MethanePlatformApp           | `Platform::App` final implementation alias  |
+| Module                                         | CMake Target                | Description                                 |
+|------------------------------------------------|-----------------------------|---------------------------------------------|
+| [Interfaces/App](../../Interfaces/App)         | MethanePlatformAppInterface | `Platform::IApp` interface and app settings |
+| [Base/App](../../Base/App)                     | MethanePlatformAppBase      | `Platform::Base::App` implementation        |
+| [Windows/App](../../Windows/App)               | MethanePlatformAppWindows   | `Platform::Windows::App` implementation     |
+| [Linux/App](../../Linux/App)                   | MethanePlatformAppLinux     | `Platform::Linux::App` implementation       |
+| [Apple/MacOS/App](../../Apple/MacOS/App)       | MethanePlatformAppMacOS     | `Platform::MacOS::App` implementation       |
+| [Apple/iOS/App](../../Apple/iOS/App)           | MethanePlatformAppIOS       | `Platform::iOS::App` implementation         |
+| [Common/App](../../Common/App)                 | MethanePlatformAppCommon    | `Platform::AppController` implementation    |
+| [Impl/App](.)                                  | MethanePlatformApp          | `Platform::App` final implementation alias  |
 
 ## Platform Application
 
@@ -30,8 +30,8 @@ to one of the platform-specific implementations of the [Platform::Base::App](#pl
 
 - [Platform::Windows::App](../../Windows/App/Include/Methane/Platform/Windows/App.h) - Windows app implementation
 - [Platform::Linux::App](../../Linux/App/Include/Methane/Platform/Linux/App.h) - Linux app implementation
-- [Platform::MacOS::App](../../MacOS/App/Include/Methane/Platform/MacOS/App.hh) - MacOS app implementation
-- [Platform::iOS::App](../../iOS/App/Include/Methane/Platform/iOS/App.hh) - iOS app implementation
+- [Platform::MacOS::App](../../Apple/MacOS/App/Include/Methane/Platform/MacOS/App.hh) - MacOS app implementation
+- [Platform::iOS::App](../../Apple/iOS/App/Include/Methane/Platform/iOS/App.hh) - iOS app implementation
 
 `Platform::App` should be used as a base class for any windowed Methane application.
 

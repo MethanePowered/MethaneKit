@@ -8,11 +8,6 @@ if(WIN32)
     add_subdirectory(Windows)
 elseif(APPLE)
     add_subdirectory(Apple)
-    if(APPLE_MACOS)
-        add_subdirectory(MacOS)
-    else() # iOS / tvOS
-        add_subdirectory(iOS)
-    endif()
 else() # Linux
     add_subdirectory(Linux)
 endif()
