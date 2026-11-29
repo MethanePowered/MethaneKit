@@ -63,14 +63,16 @@ platform-abstraction implementation of the application class with the following 
 
 The following settings are available in `Platform::AppSettings` structure:
 
-| Setting        | Type     | Default Value | Cmd-Line Option  | Description           |
-|----------------|----------|---------------|------------------|-----------------------|
-| name           | uint32_t | ""            |                  | Application name displayed in window header |
-| width          | double   | 0.8           | -w,--width       | Main window width  (if < 1.0 it is a ratio of desktop size; else size in pixels/dots) |
-| height         | double   | 0.8           | -x,--height      | Main window height (if < 1.0 it is a ratio of desktop size; else size in pixels/dots) |
-| min_width      | uint32_t | 640           |                  | Minimum window width in pixels/dots limited for resizing |
-| min_height     | uint32_t | 480           |                  | Minimum window height in pixels/dots limited for resizing |      
-| is_full_screen | bool     | false         | -f,--full-screen | Full-screen state of the main window |
+| Setting           | Type               | Default Value | Cmd-Line Option  | Description                                                                                       |
+|-------------------|--------------------|---------------|------------------|---------------------------------------------------------------------------------------------------|
+| name              | `std::string`      | ""            |                  | Application name displayed in window header                                                        |
+| size              | `Data::FloatSize`  | 0.8 x 0.8     | -w,--wnd-size    | Main window size (if a dimension < 1.0 it is a ratio of desktop size; else size in pixels/dots)    |
+| min_size          | `Data::FrameSize`  | 640 x 480     |                  | Minimum main window size in pixels/dots limited for resizing                                       |
+| is_full_screen    | `bool`             | false         | -f,--full-screen | Full-screen state of the main window                                                               |
+| icon_provider_ptr | `Data::IProvider*` | nullptr       |                  | Provider of the window icon resources                                                              |
+
+Additionally the `--print_debug_messages_to_console` flag redirects debug messages, including graphics API
+validation errors and warnings, to the console output instead of the platform debug output.
 
 ## Platform Application Controller
 

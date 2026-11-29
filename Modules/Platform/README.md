@@ -20,8 +20,11 @@ Exactly one platform group is added to the build by [CMakeLists.txt](CMakeLists.
 on Apple platforms [Apple/CMakeLists.txt](Apple/CMakeLists.txt) additionally picks `MacOS` or `iOS` on top of the
 shared `Apple` modules.
 
-Only the `Impl` group targets are intended to be linked from other domains: `MethanePlatformApp`,
-`MethanePlatformAppView`, `MethanePlatformInputKeyboard` and `MethanePlatformUtils`.
+Where a module has an `Impl` facade target, other domains link that facade rather than the `Base` or
+platform targets behind it: `MethanePlatformApp`, `MethanePlatformAppView`,
+`MethanePlatformInputKeyboard` and `MethanePlatformUtils`. Modules which are fully platform-independent
+have no facade and are linked directly from the `Common` group: `MethanePlatformInputMouse`,
+`MethanePlatformInputControllers` and `MethanePlatformInputActionControllers`.
 
 ## Modules
 

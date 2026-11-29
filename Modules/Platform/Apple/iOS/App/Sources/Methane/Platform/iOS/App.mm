@@ -113,8 +113,8 @@ void App::ShowAlert(const Message& msg)
     AppDelegate* app_delegate = static_cast<AppDelegate*>([UIApplication sharedApplication].delegate);
     META_CHECK_NOT_NULL(app_delegate);
 
-    [app_delegate alert: MacOS::ConvertToNsString(msg.title)
-        withInformation: MacOS::ConvertToNsString(msg.information)
+    [app_delegate alert: Methane::MacOS::ConvertToNsString(msg.title)
+        withInformation: Methane::MacOS::ConvertToNsString(msg.information)
                andStyle: ConvertMessageTypeToNsAlertStyle(msg.type)];
 
     Base::App::ShowAlert(msg);
