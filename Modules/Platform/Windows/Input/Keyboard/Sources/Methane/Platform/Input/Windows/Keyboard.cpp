@@ -210,4 +210,9 @@ ModifierMask KeyConverter::GetModifiersByNativeCode(const NativeKey& native_key)
     }
 }
 
+KeyConverter::KeyConverter(const NativeKey& native_key)
+    : m_key(GetKeyByNativeCode(native_key))
+    , m_modifiers(GetModifiersByNativeCode(native_key))
+{ }
+
 } // namespace Methane::Platform::Input::Keyboard

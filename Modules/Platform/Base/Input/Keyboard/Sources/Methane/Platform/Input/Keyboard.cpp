@@ -50,11 +50,6 @@ KeyConverter::KeyConverter(Key key, ModifierMask modifiers)
     , m_modifiers(modifiers)
 { }
 
-KeyConverter::KeyConverter(const NativeKey& native_key)
-    : m_key(GetKeyByNativeCode(native_key))
-    , m_modifiers(GetModifiersByNativeCode(native_key))
-{ }
-
 Opt<Modifier> KeyConverter::GetModifierKey() const noexcept
 {
     META_FUNCTION_TASK();

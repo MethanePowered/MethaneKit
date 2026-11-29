@@ -24,6 +24,7 @@ MacOS application view controller implementation.
 #import "AppViewController.hh"
 
 #include <Methane/Platform/MacOS/App.hh>
+#include <Methane/Platform/Input/MacOS/Keyboard.h>
 #include <Methane/Data/Types.h>
 #include <Methane/Instrumentation.h>
 #include <Methane/Checks.hpp>
