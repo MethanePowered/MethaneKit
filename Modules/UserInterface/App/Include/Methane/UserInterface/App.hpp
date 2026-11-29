@@ -134,18 +134,18 @@ protected:
             SetParametersText(GetParametersString());
     }
 
-    // Platform::AppBase overrides
+    // Platform::Base::App overrides
     void ShowControlsHelp() final
     {
         META_FUNCTION_TASK();
-        if (!SetHelpText(Platform::AppBase::GetControlsHelp()))
+        if (!SetHelpText(Platform::Base::App::GetControlsHelp()))
             SetHelpText("");
     }
 
     void ShowCommandLineHelp() final
     {
         META_FUNCTION_TASK();
-        if (!SetHelpText(Platform::AppBase::GetCommandLineHelp()))
+        if (!SetHelpText(Platform::Base::App::GetCommandLineHelp()))
             SetHelpText("");
     }
 

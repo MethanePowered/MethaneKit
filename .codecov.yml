@@ -55,20 +55,20 @@ component_management:
     - component_id: platform-utils
       name: Platform Utils
       paths:
-        - Modules/Platform/Utils/**
+        - Modules/Platform/*/Utils/**
     - component_id: platform-input
       name: Platform Input
       paths:
-        - Modules/Platform/Input/**
+        - Modules/Platform/*/Input/**
         - Tests/Platform/Input/**
     - component_id: platform-app-view
       name: Platform App-View
       paths:
-        - Modules/Platform/AppView/**
+        - Modules/Platform/*/AppView/**
     - component_id: platform-app
       name: Platform App
       paths:
-        - Modules/Platform/App/**
+        - Modules/Platform/*/App/**
     - component_id: graphics-types
       name: Graphics Types
       paths:

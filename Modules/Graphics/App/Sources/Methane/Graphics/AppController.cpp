@@ -31,7 +31,7 @@ namespace Methane::Graphics
 AppController::AppController(IApp& application, const std::string& application_help,
                              const Platform::AppController::ActionByKeyboardState& platform_action_by_keyboard_state,
                              const Graphics::AppController::ActionByKeyboardState& graphics_action_by_keyboard_state)
-    : Platform::AppController(dynamic_cast<Platform::AppBase&>(application), application_help, platform_action_by_keyboard_state)
+    : Platform::AppController(dynamic_cast<Platform::Base::App&>(application), application_help, platform_action_by_keyboard_state)
     , pin::Keyboard::ActionControllerBase<AppAction>(graphics_action_by_keyboard_state, {})
     , m_application(application)
 { }

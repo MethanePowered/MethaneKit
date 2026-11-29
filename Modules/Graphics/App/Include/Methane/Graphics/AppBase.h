@@ -94,7 +94,7 @@ protected:
     void CompleteInitialization() const;
     void WaitForRenderComplete() const;
 
-    // Platform::AppBase interface
+    // Platform::Base::App interface
     Platform::AppView GetView() const override { return m_context.GetAppView(); }
 
     // IContextCallback implementation

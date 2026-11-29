@@ -30,7 +30,7 @@ Tutorial demonstrates the following techniques:
 ## Application Controls
 
 Keyboard actions are enabled with [ParallelRenderingAppController](ParallelRenderingAppController.h) class
-derived from [Platform::Input::Keyboard::ActionControllerBase](/Modules/Platform/Input/ActionControllers/Include/Methane/Platform/Input/KeyboardActionControllerBase.hpp):
+derived from [Platform::Input::Keyboard::ActionControllerBase](/Modules/Platform/Common/Input/ActionControllers/Include/Methane/Platform/Input/KeyboardActionControllerBase.hpp):
 
 | Parallel Rendering App Action | Keyboard Shortcut |
 |-------------------------------|-------------------|
@@ -41,7 +41,7 @@ derived from [Platform::Input::Keyboard::ActionControllerBase](/Modules/Platform
 | Decrease Render Threads Count | `[`               |
 
 Common keyboard controls are enabled by the `Platform`, `Graphics` and `UserInterface` application controllers:
-- [Methane::Platform::AppController](/Modules/Platform/App/README.md#platform-application-controller)
+- [Methane::Platform::AppController](/Modules/Platform/Impl/App/README.md#platform-application-controller)
 - [Methane::Graphics::AppController, AppContextController](/Modules/Graphics/App/README.md#graphics-application-controllers)
 - [Methane::UserInterface::AppController](/Modules/UserInterface/App/README.md#user-interface-application-controllers)
 

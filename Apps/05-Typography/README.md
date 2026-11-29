@@ -16,7 +16,7 @@ characters and words. Right-to-left and Arabic language character layout is not 
 ## Application Controls
 
 Keyboard actions are enabled with [TypographyAppController](TypographyAppController.h) class
-derived from [Platform::Input::Keyboard::ActionControllerBase](/Modules/Platform/Input/ActionControllers/Include/Methane/Platform/Input/KeyboardActionControllerBase.hpp):
+derived from [Platform::Input::Keyboard::ActionControllerBase](/Modules/Platform/Common/Input/ActionControllers/Include/Methane/Platform/Input/KeyboardActionControllerBase.hpp):
 
 | Typography App Action                                           | Keyboard Shortcut |
 |-----------------------------------------------------------------|-------------------|
@@ -29,7 +29,7 @@ derived from [Platform::Input::Keyboard::ActionControllerBase](/Modules/Platform
 | Slowdown Typing                                                 | `-`               |
 
 Common keyboard controls are enabled by the `Platform`, `Graphics` and `UserInterface` application controllers:
-- [Methane::Platform::AppController](/Modules/Platform/App/README.md#platform-application-controller)
+- [Methane::Platform::AppController](/Modules/Platform/Impl/App/README.md#platform-application-controller)
 - [Methane::Graphics::AppController, AppContextController](/Modules/Graphics/App/README.md#graphics-application-controllers)
 - [Methane::UserInterface::AppController](/Modules/UserInterface/App/README.md#user-interface-application-controllers)
 
