@@ -7,7 +7,7 @@ Platform application modules are grouped by platform support, similar to [Graphi
 
 ```
 Interfaces/App ──> Base/App ──> { Windows | Linux | Apple/MacOS | Apple/iOS }/App ──> Impl/App
-                                                                           Common/App ──┘
+                                                                      Base/AppController ──┘
 ```
 
 | Module                                         | CMake Target                | Description                                 |
@@ -18,7 +18,7 @@ Interfaces/App ──> Base/App ──> { Windows | Linux | Apple/MacOS | Apple/
 | [Linux/App](../../Linux/App)                   | MethanePlatformAppLinux     | `Platform::Linux::App` implementation       |
 | [Apple/MacOS/App](../../Apple/MacOS/App)       | MethanePlatformAppMacOS     | `Platform::MacOS::App` implementation       |
 | [Apple/iOS/App](../../Apple/iOS/App)           | MethanePlatformAppIOS       | `Platform::iOS::App` implementation         |
-| [Common/App](../../Common/App)                 | MethanePlatformAppCommon    | `Platform::AppController` implementation    |
+| [Base/AppController](../../Base/AppController) | MethanePlatformAppController | `Platform::AppController` implementation   |
 | [Impl/App](.)                                  | MethanePlatformApp          | `Platform::App` final implementation alias  |
 
 ## Platform Application
@@ -78,7 +78,7 @@ validation errors and warnings, to the console output instead of the platform de
 
 ### Platform::AppController
 
-[Methane/Platform/AppController.h](../../Common/App/Include/Methane/Platform/AppController.h) implements
+[Methane/Platform/AppController.h](../../Base/AppController/Include/Methane/Platform/AppController.h) implements
 the following platform-independent actions:
 
 | Action                 | Keyboard Shortcut   |

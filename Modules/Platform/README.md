@@ -4,27 +4,26 @@ Code of these modules is located in `Methane::Platform` namespace.
 
 Platform modules are grouped by platform support, similar to [Graphics RHI](../Graphics/RHI) modules:
 
-| Group                        | Namespace                    | Content                                                         |
-|------------------------------|------------------------------|-----------------------------------------------------------------|
-| [Interfaces](Interfaces)     | `Methane::Platform`          | Public interfaces and settings structures with no implementation |
-| [Base](Base)                 | `Methane::Platform::Base`    | Platform-independent base implementations used by all platforms  |
-| [Common](Common)             | `Methane::Platform`          | Fully platform-independent implementations                       |
-| [Windows](Windows)           | `Methane::Platform::Windows` | Windows-specific implementations                                 |
-| [Linux](Linux)               | `Methane::Platform::Linux`   | Linux-specific implementations                                   |
-| [Apple](Apple)               | `Methane::Platform::Apple`   | Implementations shared by all Apple platforms                    |
-| [Apple/MacOS](Apple/MacOS)   | `Methane::Platform::MacOS`   | MacOS-specific implementations                                   |
-| [Apple/iOS](Apple/iOS)       | `Methane::Platform::iOS`     | iOS / tvOS-specific implementations                              |
-| [Impl](Impl)                 | `Methane::Platform`          | Final implementation modules binding the groups above together   |
+| Group                                   | Namespace                    | Content                                                         |
+|-----------------------------------------|------------------------------|-----------------------------------------------------------------|
+| [Interfaces](Interfaces)                | `Methane::Platform`          | Public interfaces and settings structures with no implementation |
+| [Base](Base)                            | `Methane::Platform[::Base]`  | All platform-independent implementations                         |
+| [Windows](Windows/README.md)            | `Methane::Platform::Windows` | Windows-specific implementations                                 |
+| [Linux](Linux/README.md)                | `Methane::Platform::Linux`   | Linux-specific implementations                                   |
+| [Apple](Apple/README.md)                | `Methane::MacOS`             | Implementations shared by all Apple platforms                    |
+| [Apple/MacOS](Apple/MacOS/README.md)    | `Methane::Platform::MacOS`   | MacOS-specific implementations                                   |
+| [Apple/iOS](Apple/iOS/README.md)        | `Methane::Platform::iOS`     | iOS / tvOS-specific implementations                              |
+| [Impl](Impl)                            | `Methane::Platform`          | Final implementation modules binding the groups above together   |
 
 Exactly one platform group is added to the build by [CMakeLists.txt](CMakeLists.txt), chosen by the target platform;
 on Apple platforms [Apple/CMakeLists.txt](Apple/CMakeLists.txt) additionally picks `MacOS` or `iOS` on top of the
-shared `Apple` modules.
+shared `Apple` modules. Each platform group has its own README with the details of that implementation.
 
-Where a module has an `Impl` facade target, other domains link that facade rather than the `Base` or
-platform targets behind it: `MethanePlatformApp`, `MethanePlatformAppView`,
-`MethanePlatformInputKeyboard` and `MethanePlatformUtils`. Modules which are fully platform-independent
-have no facade and are linked directly from the `Common` group: `MethanePlatformInputMouse`,
-`MethanePlatformInputControllers` and `MethanePlatformInputActionControllers`.
+Within `Base`, a module which has platform counterparts carries a `Base` target suffix and sits behind an
+`Impl` facade that other domains link instead of it: `MethanePlatformApp`, `MethanePlatformAppView`,
+`MethanePlatformInputKeyboard` and `MethanePlatformUtils`. A module which is fully platform-independent has
+no counterpart, no suffix and no facade, and is linked directly: `MethanePlatformAppController`,
+`MethanePlatformInputMouse`, `MethanePlatformInputControllers` and `MethanePlatformInputActionControllers`.
 
 ## Modules
 
@@ -33,16 +32,16 @@ have no facade and are linked directly from the `Common` group: `MethanePlatform
 Application platform-abstraction class and platform-specific implementations —
 see [Platform App description](Impl/App/README.md) for details.
 
-| Module                                   | CMake Target                |
-|------------------------------------------|-----------------------------|
-| [Interfaces/App](Interfaces/App)         | MethanePlatformAppInterface |
-| [Base/App](Base/App)                     | MethanePlatformAppBase      |
-| [Common/App](Common/App)                 | MethanePlatformAppCommon    |
-| [Windows/App](Windows/App)               | MethanePlatformAppWindows   |
-| [Linux/App](Linux/App)                   | MethanePlatformAppLinux     |
-| [Apple/MacOS/App](Apple/MacOS/App)       | MethanePlatformAppMacOS     |
-| [Apple/iOS/App](Apple/iOS/App)           | MethanePlatformAppIOS       |
-| [Impl/App](Impl/App)                     | MethanePlatformApp          |
+| Module                                   | CMake Target                 |
+|------------------------------------------|------------------------------|
+| [Interfaces/App](Interfaces/App)         | MethanePlatformAppInterface  |
+| [Base/App](Base/App)                     | MethanePlatformAppBase       |
+| [Base/AppController](Base/AppController) | MethanePlatformAppController |
+| [Windows/App](Windows/App)               | MethanePlatformAppWindows    |
+| [Linux/App](Linux/App)                   | MethanePlatformAppLinux      |
+| [Apple/MacOS/App](Apple/MacOS/App)       | MethanePlatformAppMacOS      |
+| [Apple/iOS/App](Apple/iOS/App)           | MethanePlatformAppIOS        |
+| [Impl/App](Impl/App)                     | MethanePlatformApp           |
 
 ### AppView
 
@@ -60,16 +59,16 @@ Application view and environment platform-abstraction classes.
 
 Application input with mouse and keyboard and platform-specific handling implementations.
 
-| Module                                                          | CMake Target                          |
-|-----------------------------------------------------------------|---------------------------------------|
-| [Base/Input/Keyboard](Base/Input/Keyboard)                      | MethanePlatformInputKeyboardBase      |
-| [Windows/Input/Keyboard](Windows/Input/Keyboard)                | MethanePlatformInputKeyboardWindows   |
-| [Linux/Input/Keyboard](Linux/Input/Keyboard)                    | MethanePlatformInputKeyboardLinux     |
-| [Apple/MacOS/Input/Keyboard](Apple/MacOS/Input/Keyboard)        | MethanePlatformInputKeyboardMacOS     |
-| [Impl/Input/Keyboard](Impl/Input/Keyboard)                      | MethanePlatformInputKeyboard          |
-| [Common/Input/Mouse](Common/Input/Mouse)                        | MethanePlatformInputMouse             |
-| [Common/Input/Controllers](Common/Input/Controllers)            | MethanePlatformInputControllers       |
-| [Common/Input/ActionControllers](Common/Input/ActionControllers) | MethanePlatformInputActionControllers |
+| Module                                                              | CMake Target                          |
+|---------------------------------------------------------------------|---------------------------------------|
+| [Base/Input/Keyboard](Base/Input/Keyboard)                          | MethanePlatformInputKeyboardBase      |
+| [Windows/Input/Keyboard](Windows/Input/Keyboard)                    | MethanePlatformInputKeyboardWindows   |
+| [Linux/Input/Keyboard](Linux/Input/Keyboard)                        | MethanePlatformInputKeyboardLinux     |
+| [Apple/MacOS/Input/Keyboard](Apple/MacOS/Input/Keyboard)            | MethanePlatformInputKeyboardMacOS     |
+| [Impl/Input/Keyboard](Impl/Input/Keyboard)                          | MethanePlatformInputKeyboard          |
+| [Base/Input/Mouse](Base/Input/Mouse)                                | MethanePlatformInputMouse             |
+| [Base/Input/Controllers](Base/Input/Controllers)                    | MethanePlatformInputControllers       |
+| [Base/Input/ActionControllers](Base/Input/ActionControllers)         | MethanePlatformInputActionControllers |
 
 The platform-specific `Keyboard::NativeKey` structure is defined in the
 `<Methane/Platform/Input/<Platform>/Keyboard.h>` header of the platform group, while the
@@ -91,6 +90,7 @@ Platform utilities.
 
 Platform-independent functions are declared in `<Methane/Platform/Utils.h>` of the `Base` group,
 while platform-specific ones are declared in `<Methane/Platform/<Platform>/Utils.h>` of the platform group.
+Only Windows actually adds such functions; see the per-platform READMEs.
 
 ## Intra-Domain Modules Dependencies
 
@@ -108,9 +108,9 @@ graph TD;
         key_base([Base/Input/Keyboard])
         key_os([Platform/Input/Keyboard])
         key_impl([Impl/Input/Keyboard])
-        mouse([Common/Input/Mouse])
-        cont([Common/Input/Controllers])
-        action([Common/Input/ActionControllers])
+        mouse([Base/Input/Mouse])
+        cont([Base/Input/Controllers])
+        action([Base/Input/ActionControllers])
     end
 
     subgraph AppView
@@ -122,7 +122,7 @@ graph TD;
         app_iface([Interfaces/App])
         app_base([Base/App])
         app_os([Platform/App])
-        app_common([Common/App])
+        app_ctrl([Base/AppController])
         app_impl([Impl/App])
     end
 
@@ -146,9 +146,9 @@ graph TD;
     view_impl-->app_base
     utils_impl-->app_base
     app_base-->app_os
-    app_base-->app_common
+    app_base-->app_ctrl
     app_os-->app_impl
-    app_common-->app_impl
+    app_ctrl-->app_impl
 ```
 
 ## Cross-Domain Modules Dependencies
@@ -163,9 +163,9 @@ graph TD;
     subgraph Platform
         pal_util([Impl/Utils])
         pal_key([Impl/Input/Keyboard])
-        pal_mouse([Common/Input/Mouse])
-        pal_cont([Common/Input/Controllers])
-        pal_action([Common/Input/ActionControllers])
+        pal_mouse([Base/Input/Mouse])
+        pal_cont([Base/Input/Controllers])
+        pal_action([Base/Input/ActionControllers])
         pal_view([Impl/AppView])
         pal_app([Impl/App])
     end

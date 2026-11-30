@@ -72,6 +72,7 @@ component_management:
       paths:
         - Modules/Platform/*/App/**
         - Modules/Platform/Apple/*/App/**
+        - Modules/Platform/*/AppController/**
     - component_id: graphics-types
       name: Graphics Types
       paths:

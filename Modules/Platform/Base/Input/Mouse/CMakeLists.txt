@@ -1,22 +1,11 @@
-set(TARGET MethanePlatformInputControllers)
+set(TARGET MethanePlatformInputMouse)
 
 include(MethaneModules)
 
 get_module_dirs("Methane/Platform/Input")
 
-list(APPEND HEADERS
-    ${INCLUDE_DIR}/IHelpProvider.h
-    ${INCLUDE_DIR}/IActionController.h
-    ${INCLUDE_DIR}/IController.h
-    ${INCLUDE_DIR}/Controller.h
-    ${INCLUDE_DIR}/ControllersPool.h
-    ${INCLUDE_DIR}/State.h
-)
-
-list(APPEND SOURCES
-    ${SOURCES_DIR}/ControllersPool.cpp
-    ${SOURCES_DIR}/State.cpp
-)
+list(APPEND HEADERS ${INCLUDE_DIR}/Mouse.h)
+list(APPEND SOURCES ${SOURCES_DIR}/Mouse.cpp)
 
 add_library(${TARGET} STATIC
     ${HEADERS}
@@ -25,8 +14,7 @@ add_library(${TARGET} STATIC
 
 target_link_libraries(${TARGET}
     PUBLIC
-        MethanePlatformInputMouse
-        MethanePlatformInputKeyboard
+        MethaneDataTypes
     PRIVATE
         MethaneBuildOptions
         MethaneCommonPrecompiledHeaders
@@ -48,7 +36,7 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${HEADERS} ${SOURCES})
 
 set_target_properties(${TARGET}
     PROPERTIES
-        FOLDER Modules/Platform/Common/Input
+        FOLDER Modules/Platform/Base/Input
         PUBLIC_HEADER "${HEADERS}"
 )
 

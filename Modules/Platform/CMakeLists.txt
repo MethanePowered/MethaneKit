@@ -1,7 +1,6 @@
 # Platform-independent module layers:
 add_subdirectory(Interfaces)
 add_subdirectory(Base)
-add_subdirectory(Common)
 
 # Platform-specific module layer (only one is added depending on the target platform):
 if(WIN32)

@@ -33,7 +33,7 @@ target_include_directories(${TARGET}
 target_link_libraries(${TARGET}
     INTERFACE
         ${PLATFORM_APP_TARGET}
-        MethanePlatformAppCommon
+        MethanePlatformAppController
 )
 
 source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${HEADERS})

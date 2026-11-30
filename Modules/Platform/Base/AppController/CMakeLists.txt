@@ -1,4 +1,4 @@
-set(TARGET MethanePlatformAppCommon)
+set(TARGET MethanePlatformAppController)
 
 include(MethaneModules)
 
@@ -43,7 +43,7 @@ source_group(TREE ${CMAKE_CURRENT_SOURCE_DIR} FILES ${HEADERS} ${SOURCES})
 
 set_target_properties(${TARGET}
     PROPERTIES
-        FOLDER Modules/Platform/Common
+        FOLDER Modules/Platform/Base
         PUBLIC_HEADER "${HEADERS}"
 )
 

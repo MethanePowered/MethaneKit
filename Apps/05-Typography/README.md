@@ -16,7 +16,7 @@ characters and words. Right-to-left and Arabic language character layout is not 
 ## Application Controls
 
 Keyboard actions are enabled with [TypographyAppController](TypographyAppController.h) class
-derived from [Platform::Input::Keyboard::ActionControllerBase](/Modules/Platform/Common/Input/ActionControllers/Include/Methane/Platform/Input/KeyboardActionControllerBase.hpp):
+derived from [Platform::Input::Keyboard::ActionControllerBase](/Modules/Platform/Base/Input/ActionControllers/Include/Methane/Platform/Input/KeyboardActionControllerBase.hpp):
 
 | Typography App Action                                           | Keyboard Shortcut |
 |-----------------------------------------------------------------|-------------------|
