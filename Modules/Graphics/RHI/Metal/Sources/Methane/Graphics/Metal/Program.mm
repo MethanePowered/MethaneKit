@@ -132,7 +132,7 @@ void Program::ReflectRenderPipelineArguments()
 
     META_CHECK_NOT_NULL_DESCR(mtl_render_pipeline_state,
                               "Failed to create dummy pipeline state for program reflection: {}",
-                              MacOS::ConvertFromNsString([ns_error localizedDescription]));
+                              Platform::Apple::ConvertFromNsString([ns_error localizedDescription]));
 
     if (!mtl_render_pipeline_reflection)
         return;
@@ -162,7 +162,7 @@ void Program::ReflectComputePipelineArguments()
 
     META_CHECK_NOT_NULL_DESCR(mtl_compute_pipeline_state,
                               "Failed to create compute pipeline state for program reflection: {}",
-                              MacOS::ConvertFromNsString([ns_error localizedDescription]));
+                              Platform::Apple::ConvertFromNsString([ns_error localizedDescription]));
 
     if (!mtl_compute_pipeline_reflection)
         return;

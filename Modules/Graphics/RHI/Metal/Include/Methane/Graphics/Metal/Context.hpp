@@ -138,7 +138,7 @@ public:
         if (!Base::Context::SetName(name))
             return false;
 
-        m_ns_name = MacOS::ConvertToNsString(name);
+        m_ns_name = Platform::Apple::ConvertToNsString(name);
         return true;
     }
 

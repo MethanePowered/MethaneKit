@@ -105,7 +105,7 @@ bool Fence::SetName(std::string_view name)
     if (!Base::Object::SetName(name))
         return false;
 
-    m_mtl_event.label = MacOS::ConvertToNsString(name);
+    m_mtl_event.label = Platform::Apple::ConvertToNsString(name);
     return true;
 }
 

@@ -16,8 +16,8 @@ limitations under the License.
 
 *******************************************************************************
 
-FILE: Methane/Platform/MacOS/Utils.h
-MacOS platform utility functions.
+FILE: Methane/Platform/Apple/Utils.hh
+Apple platform utility functions.
 
 ******************************************************************************/
 

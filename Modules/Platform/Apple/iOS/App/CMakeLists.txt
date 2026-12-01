@@ -1,19 +1,15 @@
 set(TARGET MethanePlatformAppIOS)
 
-include(MethaneModules)
-
-get_module_dirs("Methane/Platform")
-
 list(APPEND HEADERS
-    ${INCLUDE_PLATFORM_OS_DIR}/App.hh
-    ${SOURCES_PLATFORM_OS_DIR}/AppDelegate.hh
-    ${SOURCES_PLATFORM_OS_DIR}/AppViewController.hh
+    Include/Methane/Platform/iOS/App.hh
+    Sources/Methane/Platform/iOS/AppDelegate.hh
+    Sources/Methane/Platform/iOS/AppViewController.hh
 )
 
 list(APPEND SOURCES
-    ${SOURCES_PLATFORM_OS_DIR}/App.mm
-    ${SOURCES_PLATFORM_OS_DIR}/AppDelegate.mm
-    ${SOURCES_PLATFORM_OS_DIR}/AppViewController.mm
+    Sources/Methane/Platform/iOS/App.mm
+    Sources/Methane/Platform/iOS/AppDelegate.mm
+    Sources/Methane/Platform/iOS/AppViewController.mm
 )
 
 add_library(${TARGET} STATIC
@@ -47,7 +43,7 @@ endif()
 target_include_directories(${TARGET}
     PRIVATE
         Sources
-        ${SOURCES_PLATFORM_OS_DIR}
+        Sources/Methane/Platform/iOS
     PUBLIC
         Include
 )
@@ -70,7 +66,7 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_OS_DIR}
+        DESTINATION include/Methane/Platform/iOS
         COMPONENT Development
     ARCHIVE
         DESTINATION lib

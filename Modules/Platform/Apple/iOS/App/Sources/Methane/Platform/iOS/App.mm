@@ -38,9 +38,10 @@ static UIAlertActionStyle ConvertMessageTypeToNsAlertStyle(Base::App::Message::T
     META_FUNCTION_TASK();
     switch(msg_type)
     {
-        case Base::App::Message::Type::Information: return UIAlertActionStyleDefault;
-        case Base::App::Message::Type::Warning:     return UIAlertActionStyleCancel;
-        case Base::App::Message::Type::Error:       return UIAlertActionStyleDestructive;
+        using enum Base::App::Message::Type;
+        case Information: return UIAlertActionStyleDefault;
+        case Warning:     return UIAlertActionStyleCancel;
+        case Error:       return UIAlertActionStyleDestructive;
         default: META_UNEXPECTED_RETURN(msg_type, UIAlertActionStyleDestructive);
     }
 }
@@ -113,8 +114,8 @@ void App::ShowAlert(const Message& msg)
     AppDelegate* app_delegate = static_cast<AppDelegate*>([UIApplication sharedApplication].delegate);
     META_CHECK_NOT_NULL(app_delegate);
 
-    [app_delegate alert: Methane::MacOS::ConvertToNsString(msg.title)
-        withInformation: Methane::MacOS::ConvertToNsString(msg.information)
+    [app_delegate alert: Apple::ConvertToNsString(msg.title)
+        withInformation: Apple::ConvertToNsString(msg.information)
                andStyle: ConvertMessageTypeToNsAlertStyle(msg.type)];
 
     Base::App::ShowAlert(msg);

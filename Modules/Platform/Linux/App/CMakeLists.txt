@@ -1,19 +1,15 @@
 set(TARGET MethanePlatformAppLinux)
 
-include(MethaneModules)
-
-get_module_dirs("Methane/Platform")
-
 list(APPEND HEADERS
-    ${INCLUDE_PLATFORM_OS_DIR}/App.h
+    Include/Methane/Platform/Linux/App.h
 )
 
 list(APPEND SOURCES
-    ${SOURCES_PLATFORM_OS_DIR}/App.cpp
-    ${SOURCES_PLATFORM_OS_DIR}/MessageBox.h
-    ${SOURCES_PLATFORM_OS_DIR}/MessageBox.cpp
-    ${SOURCES_PLATFORM_OS_DIR}/XcbUtils.h
-    ${SOURCES_PLATFORM_OS_DIR}/XcbUtils.cpp
+    Sources/Methane/Platform/Linux/App.cpp
+    Sources/Methane/Platform/Linux/MessageBox.h
+    Sources/Methane/Platform/Linux/MessageBox.cpp
+    Sources/Methane/Platform/Linux/XcbUtils.h
+    Sources/Methane/Platform/Linux/XcbUtils.cpp
 )
 
 add_library(${TARGET} STATIC
@@ -53,7 +49,7 @@ endif()
 target_include_directories(${TARGET}
     PRIVATE
         Sources
-        ${SOURCES_PLATFORM_OS_DIR}
+        Sources/Methane/Platform/Linux
     PUBLIC
         Include
 )
@@ -68,7 +64,7 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_OS_DIR}
+        DESTINATION include/Methane/Platform/Linux
         COMPONENT Development
     ARCHIVE
         DESTINATION lib

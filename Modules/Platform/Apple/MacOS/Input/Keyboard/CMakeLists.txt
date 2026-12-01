@@ -1,15 +1,11 @@
 set(TARGET MethanePlatformInputKeyboardMacOS)
 
-include(MethaneModules)
-
-get_module_dirs("Methane/Platform/Input")
-
 list(APPEND HEADERS
-    ${INCLUDE_PLATFORM_OS_DIR}/Keyboard.h
+    Include/Methane/Platform/Input/MacOS/Keyboard.h
 )
 
 list(APPEND SOURCES
-    ${SOURCES_PLATFORM_OS_DIR}/Keyboard.mm
+    Sources/Methane/Platform/Input/MacOS/Keyboard.mm
 )
 
 add_library(${TARGET} STATIC
@@ -58,7 +54,7 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_OS_DIR}
+        DESTINATION include/Methane/Platform/Input/MacOS
         COMPONENT Development
     ARCHIVE
         DESTINATION lib

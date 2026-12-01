@@ -45,7 +45,7 @@ using namespace Methane::Platform;
     if (!self)
         return nil;
     
-    iOS::App*   app_ptr          = iOS::App::GetInstance();
+    iOS::App* app_ptr          = iOS::App::GetInstance();
     UIScreen* ns_main_screen   = [UIScreen mainScreen];
     const auto& ns_frame_size  = ns_main_screen.bounds.size;
     const CGRect backing_frame = CGRectMake(0.f, 0.f,

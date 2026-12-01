@@ -275,7 +275,7 @@ bool RenderState::SetName(std::string_view name)
     if (!Base::RenderState::SetName(name))
         return false;
     
-    NSString* ns_name = MacOS::ConvertToNsString(name);
+    NSString* ns_name = Platform::Apple::ConvertToNsString(name);
     m_mtl_pipeline_state_desc.label      = ns_name;
     m_mtl_depth_stencil_state_desc.label = ns_name;
     
@@ -300,7 +300,7 @@ void RenderState::InitializeNativePipelineState()
     m_mtl_pipeline_state = [GetMetalRenderContext().GetMetalDevice().GetNativeDevice() newRenderPipelineStateWithDescriptor:m_mtl_pipeline_state_desc error:&ns_error];
     META_CHECK_NOT_NULL_DESCR(m_mtl_pipeline_state,
                               "failed to create Metal render pipeline state: {}",
-                              MacOS::ConvertFromNsString([ns_error localizedDescription]));
+                              Platform::Apple::ConvertFromNsString([ns_error localizedDescription]));
 }
 
 void RenderState::InitializeNativeDepthStencilState()

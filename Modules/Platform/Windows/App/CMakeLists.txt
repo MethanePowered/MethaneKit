@@ -1,17 +1,13 @@
 set(TARGET MethanePlatformAppWindows)
 
-include(MethaneModules)
-
-get_module_dirs("Methane/Platform")
-
 list(APPEND HEADERS
-    ${INCLUDE_PLATFORM_OS_DIR}/App.h
+    Include/Methane/Platform/Windows/App.h
 )
 
 list(APPEND SOURCES
-    ${SOURCES_PLATFORM_OS_DIR}/App.cpp
-    ${SOURCES_PLATFORM_OS_DIR}/ConsoleStreams.h
-    ${SOURCES_PLATFORM_OS_DIR}/ConsoleStreams.cpp
+    Sources/Methane/Platform/Windows/App.cpp
+    Sources/Methane/Platform/Windows/ConsoleStreams.h
+    Sources/Methane/Platform/Windows/ConsoleStreams.cpp
 )
 
 add_library(${TARGET} STATIC
@@ -46,7 +42,7 @@ endif()
 target_include_directories(${TARGET}
     PRIVATE
         Sources
-        ${SOURCES_PLATFORM_OS_DIR}
+        Sources/Methane/Platform/Windows
     PUBLIC
         Include
 )
@@ -61,7 +57,7 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_OS_DIR}
+        DESTINATION include/Methane/Platform/Windows
         COMPONENT Development
     ARCHIVE
         DESTINATION lib

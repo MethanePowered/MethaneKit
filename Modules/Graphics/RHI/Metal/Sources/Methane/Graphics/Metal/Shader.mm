@@ -239,7 +239,7 @@ ArgumentBufferLayout::ArgumentBufferLayout(id<MTLBufferBinding> mtl_buffer_bindi
     for(MTLStructMember* mtl_struct_member in mtl_element_struct_type.members)
     {
         member_by_name.try_emplace(
-            MacOS::ConvertFromNsString(mtl_struct_member.name),
+            Platform::Apple::ConvertFromNsString(mtl_struct_member.name),
             ArgumentBufferMember(mtl_struct_member)
         );
     }
@@ -264,7 +264,7 @@ id<MTLFunction> Shader::GetMetalLibraryFunction(const IContext& context, const R
 #ifdef METAL_LIBRARY_SPLIT_BY_SHADER_ENTRY_FUNCTION
     NSString* ns_shader_function_name = mtl_shader_library.functionNames.firstObject;
 #else
-    NSString* ns_shader_function_name = Methane::MacOS::ConvertToNsString(compiled_entry_function_name);
+    NSString* ns_shader_function_name = Methane::Platform::Apple::ConvertToNsString(compiled_entry_function_name);
 #endif
 
     return [mtl_shader_library newFunctionWithName: ns_shader_function_name];
@@ -281,7 +281,7 @@ static std::string GetAttributeName(NSString* ns_reflect_attrib_name)
     // Regex matching suffix of the input attributes "...123"
     static const std::regex s_attr_suffix_regex("\\d+$");
 
-    std::string attrib_name = MacOS::ConvertFromNsString(ns_reflect_attrib_name);
+    std::string attrib_name = Platform::Apple::ConvertFromNsString(ns_reflect_attrib_name);
     attrib_name = std::regex_replace(attrib_name, s_attr_prefix_regex, "");
     attrib_name = std::regex_replace(attrib_name, s_attr_suffix_regex, "");
 
@@ -350,7 +350,7 @@ Ptrs<Base::ProgramArgumentBinding> Shader::GetArgumentBindings(const Rhi::Progra
         if (!mtl_binding.argument || !mtl_binding.used)
             continue;
 
-        const std::string argument_name = MacOS::ConvertFromNsString(mtl_binding.name);
+        const std::string argument_name = Platform::Apple::ConvertFromNsString(mtl_binding.name);
         if (argument_name.find("vertexBuffer.") == 0)
         {
             // Skip input vertex buffers, since they are set with a separate IRenderCommandList call, not through resource bindings
@@ -403,7 +403,7 @@ void Shader::SetNativeBindings(NSArray<id<MTLBinding>>* mtl_bindings)
     for(id<MTLBinding> mtl_binding in m_mtl_bindings)
     {
         Rhi::ProgramArgumentAccessType arg_access_type = Rhi::ProgramArgumentAccessType::Mutable;
-        const std::string argument_name = MacOS::ConvertFromNsString(mtl_binding.name);
+        const std::string argument_name = Platform::Apple::ConvertFromNsString(mtl_binding.name);
         if (mtl_binding.argument && mtl_binding.used &&
             mtl_binding.type == MTLBindingTypeBuffer &&
             IsArgumentBufferName(argument_name, arg_access_type))

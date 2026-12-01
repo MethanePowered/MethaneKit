@@ -40,7 +40,7 @@ using namespace Methane::Platform;
 
 @synthesize window = m_window;
 
-- (id) initWithApp : (Methane::Platform::MacOS::App*) app_ptr andSettings : (const Base::App::Settings*) settings_ptr
+- (id) initWithApp : (MacOS::App*) app_ptr andSettings : (const Base::App::Settings*) settings_ptr
 {
     META_FUNCTION_TASK();
     self = [super init];
@@ -70,7 +70,7 @@ using namespace Methane::Platform;
 
     m_window = [[NSWindow alloc] initWithContentRect:frame styleMask:style_mask backing:backing defer:YES];
     m_window.contentMinSize = NSMakeSize(static_cast<CGFloat>(min_frame_size.GetWidth()), static_cast<CGFloat>(min_frame_size.GetHeight()));
-    m_window.title    = Methane::MacOS::ConvertToNsString(settings_ptr->name);
+    m_window.title    = Apple::ConvertToNsString(settings_ptr->name);
 
     // Window state restoration is not implemented and window size and position are set from application settings,
     // so it is disabled to stop AppKit from persisting the saved state of the window which is never restored
@@ -133,7 +133,7 @@ using namespace Methane::Platform;
 {
     META_FUNCTION_TASK();
     #pragma unused(notification)
-    Methane::Platform::MacOS::App* app_ptr = [self.viewController getApp];
+    MacOS::App* app_ptr = [self.viewController getApp];
     META_CHECK_NOT_NULL(app_ptr);
     app_ptr->SetFullScreenInternal(true);
 }
@@ -142,7 +142,7 @@ using namespace Methane::Platform;
 {
     META_FUNCTION_TASK();
     #pragma unused(notification)
-    Methane::Platform::MacOS::App* app_ptr = [self.viewController getApp];
+    MacOS::App* app_ptr = [self.viewController getApp];
     META_CHECK_NOT_NULL(app_ptr);
     app_ptr->SetFullScreenInternal(false);
 }

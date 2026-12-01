@@ -32,11 +32,11 @@ using namespace Methane::Platform;
 
 @implementation WindowDelegate
 {
-    Methane::Platform::MacOS::App*         m_app_ptr;
+    MacOS::App*     m_app_ptr;
     Data::FrameSize m_frame_size;
 }
 
-- (id) initWithApp : (Methane::Platform::MacOS::App*) app_ptr
+- (id) initWithApp : (MacOS::App*) app_ptr
 {
     META_FUNCTION_TASK();
 

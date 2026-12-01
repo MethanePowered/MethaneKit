@@ -250,7 +250,7 @@ MTLTextureDescriptor* Texture::GetNativeTextureDescriptor()
 
     const Settings& settings = GetSettings();
     const MTLPixelFormat mtl_pixel_format = TypeConverter::DataFormatToMetalPixelType(settings.pixel_format);
-    const BOOL is_tex_mipmapped = MacOS::ConvertToNsBool(settings.mipmapped);
+    const BOOL is_tex_mipmapped = Platform::Apple::ConvertToNsBool(settings.mipmapped);
 
     MTLTextureDescriptor* mtl_tex_desc = nil;
     switch(settings.dimension_type)

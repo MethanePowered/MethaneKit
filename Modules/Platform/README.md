@@ -7,10 +7,10 @@ Platform modules are grouped by platform support, similar to [Graphics RHI](../G
 | Group                                   | Namespace                    | Content                                                         |
 |-----------------------------------------|------------------------------|-----------------------------------------------------------------|
 | [Interfaces](Interfaces)                | `Methane::Platform`          | Public interfaces and settings structures with no implementation |
-| [Base](Base)                            | `Methane::Platform[::Base]`  | All platform-independent implementations                         |
+| [Base](Base/README.md)                  | `Methane::Platform[::Base]`  | All platform-independent implementations                         |
 | [Windows](Windows/README.md)            | `Methane::Platform::Windows` | Windows-specific implementations                                 |
 | [Linux](Linux/README.md)                | `Methane::Platform::Linux`   | Linux-specific implementations                                   |
-| [Apple](Apple/README.md)                | `Methane::MacOS`             | Implementations shared by all Apple platforms                    |
+| [Apple](Apple/README.md)                | `Methane::Platform::Apple`   | Implementations shared by all Apple platforms                    |
 | [Apple/MacOS](Apple/MacOS/README.md)    | `Methane::Platform::MacOS`   | MacOS-specific implementations                                   |
 | [Apple/iOS](Apple/iOS/README.md)        | `Methane::Platform::iOS`     | iOS / tvOS-specific implementations                              |
 | [Impl](Impl)                            | `Methane::Platform`          | Final implementation modules binding the groups above together   |

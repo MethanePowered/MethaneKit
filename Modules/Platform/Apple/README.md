@@ -39,12 +39,12 @@ conversions in [`Types.hh`](Utils/Include/Methane/Platform/Apple/Types.hh).
 terminal — this is why `--print_debug_messages_to_console` exists; with it, the same messages go to
 `std::cout` instead.
 
-> **Namespace gotcha:** these helpers live in namespace **`Methane::MacOS`** — not
-> `Methane::Platform::Apple`, and not `Methane::Platform::MacOS`. That name predates the platform
-> grouping and is shared by the iOS build too. Because `Methane::Platform::MacOS` now exists as the
-> macOS *application* namespace, an unqualified `MacOS::ConvertToNsString(...)` inside
-> `Methane::Platform::MacOS` resolves to the wrong namespace, and in a file with both
-> `using namespace Methane;` and `using namespace Methane::Platform;` the name `MacOS` is outright
-> ambiguous. Always write `Methane::MacOS::ConvertToNsString` in full.
+These helpers live in namespace `Methane::Platform::Apple`, matching the directory. They used to
+sit in `Methane::MacOS`, which clashed with the `Methane::Platform::MacOS` application namespace
+introduced by the platform grouping: an unqualified `MacOS::ConvertToNsString(...)` resolved to the
+wrong namespace, and in a file with both `using namespace Methane;` and
+`using namespace Methane::Platform;` the name `MacOS` was ambiguous. With the namespace renamed,
+`Apple::ConvertToNsString` is unambiguous from any `Methane::Platform::*` scope, and the Metal RHI
+backend refers to it as `Platform::Apple::ConvertToNsString`.
 
 Links the `Foundation` framework.

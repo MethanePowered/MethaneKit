@@ -37,10 +37,10 @@ namespace pin = Methane::Platform::Input;
 
 @implementation AppViewController
 {
-    pal::MacOS::App*     m_app_ptr;
-    NSRect  m_frame_rect;
-    bool        m_is_initialized;
-    std::string m_error;
+    pal::MacOS::App* m_app_ptr;
+    NSRect           m_frame_rect;
+    bool             m_is_initialized;
+    std::string      m_error;
 }
 
 - (id) initWithApp : (pal::MacOS::App*) app_ptr andFrameRect : (NSRect) frame_rect

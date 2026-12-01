@@ -36,9 +36,10 @@ static NSAlertStyle ConvertMessageTypeToNsAlertStyle(Base::App::Message::Type ms
     META_FUNCTION_TASK();
     switch(msg_type)
     {
-        case Base::App::Message::Type::Information: return NSAlertStyleInformational;
-        case Base::App::Message::Type::Warning:     return NSAlertStyleWarning;
-        case Base::App::Message::Type::Error:       return NSAlertStyleCritical;
+        using enum Base::App::Message::Type;
+        case Information: return NSAlertStyleInformational;
+        case Warning:     return NSAlertStyleWarning;
+        case Error:       return NSAlertStyleCritical;
         default: META_UNEXPECTED_RETURN(msg_type, NSAlertStyleInformational);
     }
 }
@@ -106,7 +107,7 @@ void App::Alert(const Message& msg, bool deferred)
 void App::SetWindowTitle(const std::string& title_text)
 {
     META_FUNCTION_TASK();
-    NSString* ns_title_text = Methane::MacOS::ConvertToNsString(title_text);
+    NSString* ns_title_text = Apple::ConvertToNsString(title_text);
     dispatch_async(dispatch_get_main_queue(), ^(void){
         m_ns_window.title = ns_title_text;
     });
@@ -123,8 +124,8 @@ void App::ShowAlert(const Message& msg)
     META_FUNCTION_TASK();
     META_CHECK_NOT_NULL(m_ns_app_delegate);
 
-    [m_ns_app_delegate alert: Methane::MacOS::ConvertToNsString(msg.title)
-             withInformation: Methane::MacOS::ConvertToNsString(msg.information)
+    [m_ns_app_delegate alert: Apple::ConvertToNsString(msg.title)
+             withInformation: Apple::ConvertToNsString(msg.information)
                     andStyle: ConvertMessageTypeToNsAlertStyle(msg.type)];
 
     Base::App::ShowAlert(msg);

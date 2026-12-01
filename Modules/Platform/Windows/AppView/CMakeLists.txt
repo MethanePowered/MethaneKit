@@ -1,11 +1,7 @@
 set(TARGET MethanePlatformAppViewWindows)
 
-include(MethaneModules)
-
-get_module_dirs("Methane/Platform")
-
 list(APPEND HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/${INCLUDE_PLATFORM_OS_DIR}/AppEnvironment.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/Include/Methane/Platform/Windows/AppEnvironment.h
 )
 
 add_library(${TARGET} INTERFACE)
@@ -30,6 +26,6 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_OS_DIR}
+        DESTINATION include/Methane/Platform/Windows
         COMPONENT Development
 )

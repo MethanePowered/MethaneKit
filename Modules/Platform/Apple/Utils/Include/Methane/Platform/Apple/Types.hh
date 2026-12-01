@@ -16,8 +16,8 @@ limitations under the License.
 
 *******************************************************************************
 
-FILE: Methane/Platform/MacOS/Types.h
-MacOS platform type converters.
+FILE: Methane/Platform/Apple/Types.hh
+Apple platform type converters.
 
 ******************************************************************************/
 
@@ -27,7 +27,7 @@ MacOS platform type converters.
 
 #include <string>
 
-namespace Methane::MacOS
+namespace Methane::Platform::Apple
 {
 
 // ===============================
@@ -58,4 +58,4 @@ inline std::string ConvertFromNsString(const NSString* ns_str_ptr)
     return ns_str_ptr ? std::string([ns_str_ptr UTF8String]) : std::string();
 }
 
-} // namespace Methane::MacOS
+} // namespace Methane::Platform::Apple
