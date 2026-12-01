@@ -1,11 +1,15 @@
 set(TARGET MethanePlatformInputKeyboardWindows)
 
+include(MethaneModules)
+
+get_module_dirs("Methane/Platform/Input")
+
 list(APPEND HEADERS
-    Include/Methane/Platform/Input/Windows/Keyboard.h
+    ${INCLUDE_PLATFORM_OS_DIR}/Keyboard.h
 )
 
 list(APPEND SOURCES
-    Sources/Methane/Platform/Input/Windows/Keyboard.cpp
+    ${SOURCES_PLATFORM_OS_DIR}/Keyboard.cpp
 )
 
 add_library(${TARGET} STATIC
@@ -45,7 +49,7 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION include/Methane/Platform/Input/Windows
+        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_OS_DIR}
         COMPONENT Development
     ARCHIVE
         DESTINATION lib

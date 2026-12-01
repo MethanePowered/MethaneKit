@@ -1,12 +1,16 @@
 set(TARGET MethanePlatformUtilsApple)
 
+include(MethaneModules)
+
+get_module_dirs("Methane/Platform")
+
 list(APPEND HEADERS
-    Include/Methane/Platform/Apple/Types.hh
-    Include/Methane/Platform/Apple/Utils.hh
+    ${INCLUDE_PLATFORM_DIR}/Types.hh
+    ${INCLUDE_PLATFORM_DIR}/Utils.hh
 )
 
 list(APPEND SOURCES
-    Sources/Methane/Platform/Apple/Utils.mm
+    ${SOURCES_PLATFORM_DIR}/Utils.mm
 )
 
 add_library(${TARGET} STATIC
@@ -53,7 +57,7 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION include/Methane/Platform/Apple
+        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_DIR}
         COMPONENT Development
     ARCHIVE
         DESTINATION lib

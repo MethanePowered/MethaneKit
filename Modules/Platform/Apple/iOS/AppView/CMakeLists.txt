@@ -1,12 +1,16 @@
 set(TARGET MethanePlatformAppViewIOS)
 
+include(MethaneModules)
+
+get_module_dirs("Methane/Platform")
+
 list(APPEND HEADERS
-    Include/Methane/Platform/iOS/AppEnvironment.hh
-    Include/Methane/Platform/iOS/AppViewMetal.hh
+    ${INCLUDE_PLATFORM_OS_DIR}/AppEnvironment.hh
+    ${INCLUDE_PLATFORM_OS_DIR}/AppViewMetal.hh
 )
 
 list(APPEND SOURCES
-    Sources/Methane/Platform/iOS/AppViewMetal.mm
+    ${SOURCES_PLATFORM_OS_DIR}/AppViewMetal.mm
 )
 
 add_library(${TARGET} STATIC
@@ -55,7 +59,7 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION include/Methane/Platform/iOS
+        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_OS_DIR}
         COMPONENT Development
     ARCHIVE
         DESTINATION lib

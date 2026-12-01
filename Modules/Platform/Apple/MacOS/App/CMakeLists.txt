@@ -1,17 +1,21 @@
 set(TARGET MethanePlatformAppMacOS)
 
+include(MethaneModules)
+
+get_module_dirs("Methane/Platform")
+
 list(APPEND HEADERS
-    Include/Methane/Platform/MacOS/App.hh
-    Sources/Methane/Platform/MacOS/AppDelegate.hh
-    Sources/Methane/Platform/MacOS/AppViewController.hh
-    Sources/Methane/Platform/MacOS/WindowDelegate.hh
+    ${INCLUDE_PLATFORM_OS_DIR}/App.hh
+    ${SOURCES_PLATFORM_OS_DIR}/AppDelegate.hh
+    ${SOURCES_PLATFORM_OS_DIR}/AppViewController.hh
+    ${SOURCES_PLATFORM_OS_DIR}/WindowDelegate.hh
 )
 
 list(APPEND SOURCES
-    Sources/Methane/Platform/MacOS/App.mm
-    Sources/Methane/Platform/MacOS/AppDelegate.mm
-    Sources/Methane/Platform/MacOS/AppViewController.mm
-    Sources/Methane/Platform/MacOS/WindowDelegate.mm
+    ${SOURCES_PLATFORM_OS_DIR}/App.mm
+    ${SOURCES_PLATFORM_OS_DIR}/AppDelegate.mm
+    ${SOURCES_PLATFORM_OS_DIR}/AppViewController.mm
+    ${SOURCES_PLATFORM_OS_DIR}/WindowDelegate.mm
 )
 
 add_library(${TARGET} STATIC
@@ -46,7 +50,7 @@ endif()
 target_include_directories(${TARGET}
     PRIVATE
         Sources
-        Sources/Methane/Platform/MacOS
+        ${SOURCES_PLATFORM_OS_DIR}
     PUBLIC
         Include
 )
@@ -69,7 +73,7 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION include/Methane/Platform/MacOS
+        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_OS_DIR}
         COMPONENT Development
     ARCHIVE
         DESTINATION lib

@@ -1,7 +1,11 @@
 set(TARGET MethanePlatformAppViewLinux)
 
+include(MethaneModules)
+
+get_module_dirs("Methane/Platform")
+
 list(APPEND HEADERS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Include/Methane/Platform/Linux/AppEnvironment.h
+    ${CMAKE_CURRENT_SOURCE_DIR}/${INCLUDE_PLATFORM_OS_DIR}/AppEnvironment.h
 )
 
 add_library(${TARGET} INTERFACE)
@@ -26,6 +30,6 @@ set_target_properties(${TARGET}
 
 install(TARGETS ${TARGET}
     PUBLIC_HEADER
-        DESTINATION include/Methane/Platform/Linux
+        DESTINATION ${INSTALL_INCLUDE_DIR}/${PLATFORM_OS_DIR}
         COMPONENT Development
 )
