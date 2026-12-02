@@ -78,7 +78,7 @@ bool ComputeState::SetName(std::string_view name)
     if (!Base::ComputeState::SetName(name))
         return false;
     
-    NSString* ns_name = MacOS::ConvertToNsString(name);
+    NSString* ns_name = Platform::Apple::ConvertToNsString(name);
     m_mtl_pipeline_state_desc.label = ns_name;
 
     ResetNativeState();
@@ -98,7 +98,7 @@ void ComputeState::InitializeNativePipelineState()
                                                                                        error: &ns_error];
     META_CHECK_NOT_NULL_DESCR(m_mtl_pipeline_state,
                               "failed to create Metal compute pipeline state: {}",
-                              MacOS::ConvertFromNsString([ns_error localizedDescription]));
+                              Platform::Apple::ConvertFromNsString([ns_error localizedDescription]));
 }
 
 id<MTLComputePipelineState> ComputeState::GetNativePipelineState()

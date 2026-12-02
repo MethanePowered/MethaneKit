@@ -60,7 +60,7 @@ static bool IsEnvironmentVariableEnabled(const char* variable_name)
 static std::string GetNsStringOrDefault(NSString* ns_string, std::string_view default_value)
 {
     META_FUNCTION_TASK();
-    return ns_string ? MacOS::ConvertFromNsString(ns_string) : std::string(default_value);
+    return ns_string ? Platform::Apple::ConvertFromNsString(ns_string) : std::string(default_value);
 }
 
 static std::string_view GetLogLevelSeverityName(NSInteger log_level)

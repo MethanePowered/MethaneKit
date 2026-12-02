@@ -18,7 +18,7 @@ The tutorial covers the following Methane Kit features and techniques:
 ## Application Controls
 
 Common keyboard controls are enabled by the `Platform` and `Graphics` application controllers:
-- [Methane::Platform::AppController](/Modules/Platform/App/README.md#platform-application-controller)
+- [Methane::Platform::AppController](/Modules/Platform/Impl/App/README.md#platform-application-controller)
 - [Methane::Graphics::AppController, AppContextController](/Modules/Graphics/App/README.md#graphics-application-controllers)
 
 ## Application and Frame Class Definitions

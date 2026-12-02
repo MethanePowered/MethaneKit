@@ -1,6 +1,6 @@
 # Graphics App
 
-Graphics application rendering infrastructure implemented on top of [application platform abstraction](../../Platform/App)
+Graphics application rendering infrastructure implemented on top of [application platform abstraction](../../Platform/Impl/App)
 and [graphics RHI API](../RHI).
 
 ## Graphics Application Base Class
@@ -28,7 +28,7 @@ The following settings are available:
 
 ### [Graphics::App](Include/Methane/Graphics/App.hpp)
 
-Graphics application base template class `Graphics::App<Graphics::AppFrame>` is derived from [Platform::App](../../Platform/App)
+Graphics application base template class `Graphics::App<Graphics::AppFrame>` is derived from [Platform::App](../../Platform/Impl/App)
 extending it with common graphics application functionality implemented with [Graphics::RHI](../RHI) API:
 - Parsing graphics app and context settings from command line arguments.
 - Graphics render context initialization using provided settings.
@@ -44,7 +44,7 @@ and extended with other frame-dependent resources in final applications.
 
 `Graphics::AppSettings` structure aggregates 3 setting structures passed all together to the `Graphics::App` constructor:
 - [Graphics::IApp::Settings](#graphicsiappincludemethanegraphicsapph) - graphics app settings described above
-- [Platform::AppBase::Settings](../../Platform/App/README.md#platformappbaseincludemethaneplatformappbaseh) - platform app settings
+- [Platform::AppSettings](../../Platform/Impl/App/README.md#platform-application-base-class) - platform app settings
 - [Graphics::RenderContextSettings](../RHI/Interface/Include/Methane/Graphics/IRenderContext.h) - render context settings
 
 Some parameters of the render context settings can be also changed with command line flags:
@@ -60,7 +60,7 @@ Some parameters of the render context settings can be also changed with command 
 
 ### [Graphics::AppController](Include/Methane/Graphics/AppController.h)
 
-Graphics **application** controller is derived from [Platform application controller](../../Platform/App/README.md#platformappcontrollerincludemethaneplatformappcontrollerh) and
+Graphics **application** controller is derived from [Platform application controller](../../Platform/Impl/App/README.md#platform-application-controller) and
 extends it with the following actions:
 
 | Application Action                  | Keyboard Shortcut   |

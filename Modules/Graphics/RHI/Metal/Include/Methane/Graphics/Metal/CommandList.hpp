@@ -151,7 +151,7 @@ public:
         if (!CommandListBaseT::SetName(name))
             return false;
 
-        m_ns_name = MacOS::ConvertToNsString(name);
+        m_ns_name = Platform::Apple::ConvertToNsString(name);
 
         if (m_mtl_cmd_encoder != nil)
         {

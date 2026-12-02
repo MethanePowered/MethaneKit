@@ -128,7 +128,7 @@ bool Sampler::SetName(std::string_view name)
         return false;
 
     META_CHECK_NOT_NULL(m_mtl_sampler_desc);
-    m_mtl_sampler_desc.label = MacOS::ConvertToNsString(name);
+    m_mtl_sampler_desc.label = Platform::Apple::ConvertToNsString(name);
 
     ResetSamplerState();
     return true;

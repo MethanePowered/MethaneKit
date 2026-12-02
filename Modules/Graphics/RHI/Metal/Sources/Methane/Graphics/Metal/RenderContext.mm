@@ -49,7 +49,7 @@ RenderContext::RenderContext(const Platform::AppEnvironment& env, Base::Device& 
 {
     META_FUNCTION_TASK();
 
-    m_frame_capture_scope.label = MacOS::ConvertToNsString(fmt::format("{} Frame Scope", device.GetName()));
+    m_frame_capture_scope.label = Platform::Apple::ConvertToNsString(fmt::format("{} Frame Scope", device.GetName()));
     [MTLCaptureManager sharedCaptureManager].defaultCaptureScope = m_frame_capture_scope;
 
 #ifdef CAPTURE_INITIALIZATION_SCOPE
@@ -241,8 +241,8 @@ void RenderContext::Capture(const id<MTLCaptureScope>& mtl_capture_scope)
     NSError* ns_error = nil;
     const bool capture_success = [mtl_capture_manager startCaptureWithDescriptor:mtl_capture_desc error:&ns_error];
     META_CHECK_TRUE_DESCR(capture_success, "failed to capture Metal scope '{}', error: {}",
-                              MacOS::ConvertFromNsString(mtl_capture_scope.label),
-                              MacOS::ConvertFromNsString([ns_error localizedDescription]));
+                              Platform::Apple::ConvertFromNsString(mtl_capture_scope.label),
+                              Platform::Apple::ConvertFromNsString([ns_error localizedDescription]));
 }
 
 } // namespace Methane::Graphics::Metal

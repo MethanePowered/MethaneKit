@@ -37,7 +37,7 @@ namespace Methane::Graphics::Metal
 static NSString* GetLibraryFullPath(std::string_view library_name)
 {
     const std::string library_path = fmt::format("{}/{}.metallib", Platform::GetResourceDir(), library_name);
-    return MacOS::ConvertToNsString(library_path);
+    return Platform::Apple::ConvertToNsString(library_path);
 }
 
 ProgramLibrary::ProgramLibrary(const Device& metal_device, std::string_view library_name)
@@ -55,7 +55,7 @@ ProgramLibrary::ProgramLibrary(const Device& metal_device, std::string_view libr
         META_CHECK_NOT_NULL_DESCR(m_mtl_library,
                                   "Failed to create {} Metal library: {}",
                                   library_name.empty() ? std::string_view("default") : library_name,
-                                  MacOS::ConvertFromNsString([ns_error localizedDescription]));
+                                  Platform::Apple::ConvertFromNsString([ns_error localizedDescription]));
     }
 }
 

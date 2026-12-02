@@ -98,7 +98,7 @@ bool CommandQueue::SetName(std::string_view name)
         return false;
 
     META_CHECK_NOT_NULL(m_mtl_command_queue);
-    m_mtl_command_queue.label = MacOS::ConvertToNsString(name);
+    m_mtl_command_queue.label = Platform::Apple::ConvertToNsString(name);
     return true;
 }
 
