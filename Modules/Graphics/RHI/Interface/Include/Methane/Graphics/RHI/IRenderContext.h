@@ -39,10 +39,20 @@ provides basic multi-frame rendering synchronization and frame presenting APIs.
 namespace Methane::Graphics::Rhi
 {
 
+// NOTE: the Vulkan swapchain implementation of Android enumerates the surface formats itself and
+//       offers only the RGBA ones, so that no BGRA format can be presented to a window there,
+//       unlike on the other platforms, where BGRA is the format of the swapchain images.
+constexpr PixelFormat g_default_screen_color_format =
+#ifdef __ANDROID__
+    PixelFormat::RGBA8Unorm;
+#else
+    PixelFormat::BGRA8Unorm;
+#endif
+
 struct RenderContextSettings
 {
     FrameSize               frame_size;
-    PixelFormat             color_format         = PixelFormat::BGRA8Unorm;
+    PixelFormat             color_format         = g_default_screen_color_format;
     PixelFormat             depth_stencil_format = PixelFormat::Unknown;
     Opt<Color4F>            clear_color;
     Opt<DepthStencilValues> clear_depth_stencil;

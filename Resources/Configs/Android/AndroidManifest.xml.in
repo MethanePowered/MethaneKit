@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android application manifest of a Methane Kit Native Activity application.
+
+  The application contains no Java code (android:hasCode="false") and is run by the
+  "android.app.NativeActivity" of the Android framework, which loads the native library
+  named by the "android.app.lib_name" meta-data and calls its ANativeActivity_onCreate
+  entry point implemented by the Android Native App Glue from the NDK.
+
+  This file is generated from Resources/Configs/Android/AndroidManifest.xml.in
+  by the add_methane_application() CMake function.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          package="@METHANE_ANDROID_PACKAGE_ID@"
+          android:versionCode="@METHANE_ANDROID_VERSION_CODE@"
+          android:versionName="@METHANE_APP_LONG_VERSION@">
+
+    <uses-sdk android:minSdkVersion="@METHANE_ANDROID_MIN_SDK_VERSION@"
+              android:targetSdkVersion="@METHANE_ANDROID_TARGET_SDK_VERSION@" />
+@METHANE_ANDROID_PERMISSIONS@
+
+    <!-- Methane Kit renders with Vulkan 1.1 on Android, which is available since Android 9 (API 28) -->
+    <uses-feature android:name="android.hardware.vulkan.version"
+                  android:version="0x00401000"
+                  android:required="true" />
+    <uses-feature android:name="android.hardware.vulkan.level"
+                  android:version="0"
+                  android:required="true" />
+    <uses-feature android:name="android.hardware.touchscreen"
+                  android:required="false" />
+
+    <application android:label="@METHANE_APP_NAME@"
+                 android:hasCode="false"
+                 android:extractNativeLibs="true"
+                 android:debuggable="@METHANE_ANDROID_DEBUGGABLE@">
+        <activity android:name="android.app.NativeActivity"
+                  android:label="@METHANE_APP_NAME@"
+                  android:exported="true"
+                  android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden"
+                  android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+            <!-- Name of the native library of the application without the "lib" prefix and ".so" extension -->
+            <meta-data android:name="android.app.lib_name"
+                       android:value="@METHANE_ANDROID_LIB_NAME@" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

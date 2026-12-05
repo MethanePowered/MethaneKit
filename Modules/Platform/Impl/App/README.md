@@ -6,8 +6,8 @@ Graphics rendering infrastructure itself is split into derived class defined in 
 Platform application modules are grouped by platform support, similar to [Graphics RHI](../../../Graphics/RHI):
 
 ```
-Interfaces/App ──> Base/App ──> { Windows | Linux | Apple/MacOS | Apple/iOS }/App ──> Impl/App
-                                                                      Base/AppController ──┘
+Interfaces/App ──> Base/App ──> { Windows | Linux | Android | Apple/MacOS | Apple/iOS }/App ──> Impl/App
+                                                                                Base/AppController ──┘
 ```
 
 | Module                                         | CMake Target                | Description                                 |
@@ -16,6 +16,7 @@ Interfaces/App ──> Base/App ──> { Windows | Linux | Apple/MacOS | Apple/
 | [Base/App](../../Base/App)                     | MethanePlatformAppBase      | `Platform::Base::App` implementation        |
 | [Windows/App](../../Windows/App)               | MethanePlatformAppWindows   | `Platform::Windows::App` implementation     |
 | [Linux/App](../../Linux/App)                   | MethanePlatformAppLinux     | `Platform::Linux::App` implementation       |
+| [Android/App](../../Android/App)               | MethanePlatformAppAndroid   | `Platform::Android::App` implementation     |
 | [Apple/MacOS/App](../../Apple/MacOS/App)       | MethanePlatformAppMacOS     | `Platform::MacOS::App` implementation       |
 | [Apple/iOS/App](../../Apple/iOS/App)           | MethanePlatformAppIOS       | `Platform::iOS::App` implementation         |
 | [Base/AppController](../../Base/AppController) | MethanePlatformAppController | `Platform::AppController` implementation   |
@@ -30,6 +31,7 @@ to one of the platform-specific implementations of the [Platform::Base::App](#pl
 
 - [Platform::Windows::App](../../Windows/App/Include/Methane/Platform/Windows/App.h) - Windows app implementation
 - [Platform::Linux::App](../../Linux/App/Include/Methane/Platform/Linux/App.h) - Linux app implementation
+- [Platform::Android::App](../../Android/App/Include/Methane/Platform/Android/App.h) - Android app implementation
 - [Platform::MacOS::App](../../Apple/MacOS/App/Include/Methane/Platform/MacOS/App.hh) - MacOS app implementation
 - [Platform::iOS::App](../../Apple/iOS/App/Include/Methane/Platform/iOS/App.hh) - iOS app implementation
 

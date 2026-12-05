@@ -10,6 +10,8 @@ elseif(APPLE_MACOS)
     set(PLATFORM_APP_TARGET MethanePlatformAppMacOS)
 elseif(APPLE)
     set(PLATFORM_APP_TARGET MethanePlatformAppIOS)
+elseif(ANDROID)
+    set(PLATFORM_APP_TARGET MethanePlatformAppAndroid)
 else() # Linux
     set(PLATFORM_APP_TARGET MethanePlatformAppLinux)
 endif()

@@ -1,0 +1,126 @@
+# Methane Platform Android
+
+Android implementation of the [Platform modules](../README.md), in namespace `Methane::Platform::Android`.
+This group is added to the build by [Platform/CMakeLists.txt](../CMakeLists.txt) when the Android NDK
+toolchain is used, which is checked before the Linux fallback because the NDK toolchain also defines
+`UNIX`. Android always uses the Vulkan RHI backend.
+
+| Module                           | CMake Target                        | Content                                          |
+|----------------------------------|-------------------------------------|--------------------------------------------------|
+| [App](App)                       | MethanePlatformAppAndroid           | `Android::App` Native Activity application       |
+| [AppView](AppView)               | MethanePlatformAppViewAndroid       | `AppEnvironment` with the Native Activity handle |
+| [Input/Keyboard](Input/Keyboard) | MethanePlatformInputKeyboardAndroid | `Keyboard::NativeKey` and its key translation    |
+| [Utils](Utils)                   | MethanePlatformUtilsAndroid         | Android implementation of the platform utilities |
+
+## Native Activity without Java
+
+The application runs as an [Android Native Activity](https://developer.android.com/ndk/reference/group/native-activity),
+so neither Java sources nor a Gradle project are needed: the whole application is the native shared
+library referenced from `AndroidManifest.xml` by the `android.app.lib_name` meta-data. The activity
+life-cycle and the input queue are delivered to the native code by the
+[Android Native App Glue](../../../Externals/AndroidNativeAppGlue.cmake) static library, built from
+the sources shipped with the NDK, which runs the application on its own thread and exposes it as an
+`android_app` instance.
+
+[`AppMain.cpp`](App/Sources/Methane/Platform/Android/AppMain.cpp) implements the `android_main()`
+entry point of the glue. It stores the `android_app` instance with `Android::App::SetNativeApp()`
+and calls `MethaneAppMain()`, which is the application's own `main()` function: tutorial sources are
+kept platform-independent by compiling them with `-Dmain=MethaneAppMain` (see
+[MethaneApplications.cmake](../../../CMake/MethaneApplications.cmake)), the same approach SDL takes.
+The package name read from `/proc/self/cmdline` is passed as the single command-line argument, so
+that the command-line parser always has a valid `argv[0]`.
+
+## AppView
+
+`AppEnvironment` deliberately stores only the `android_app*` and resolves the `ANativeWindow*`,
+the `AAssetManager*` and the window size on demand. Android destroys the native window every time
+the application goes to the background and creates a new one when it returns to the foreground, so
+a stored window pointer would dangle in the environment copy kept by the render context. Resolving
+it on demand keeps that copy valid for the whole application life-cycle and lets the Vulkan surface
+be re-created for the new window after resume — see
+[Vulkan/Android/PlatformExt.cpp](../../Graphics/RHI/Vulkan/Sources/Methane/Graphics/Vulkan/Android/PlatformExt.cpp),
+which creates the surface with the `VK_KHR_android_surface` extension.
+
+Three properties of that surface differ from the desktop platforms and are handled in
+[Vulkan/RenderContext.cpp](../../Graphics/RHI/Vulkan/Sources/Methane/Graphics/Vulkan/RenderContext.cpp):
+
+- **Surface format**: the Vulkan implementation of Android enumerates the formats of a window surface
+  itself and offers only the RGBA ones, so that `RGBA8Unorm` is the default screen color format of a
+  render context on Android, while the other platforms default to `BGRA8Unorm`.
+- **Pre-transform**: Android reports the rotation of the display as the current transform of the
+  window surface, and a swap-chain created with that transform tells the presentation engine that the
+  application has rotated the rendered content itself. Methane renders in the coordinates of the
+  application view, so the swap-chain is created with the identity transform whenever the surface
+  supports it and the presentation engine performs the rotation.
+- **Surface capabilities are sampled once**: Android reads the geometry and the display transform of
+  the native window when the window surface is created and keeps reporting them as the capabilities
+  of that surface. After the display is rotated, the application view is resized to the new size
+  while the existing surface still reports the extent and the transform of the previous orientation,
+  so a swap-chain created from it would get images of that orientation, which the frame buffer
+  textures and the render passes of the new frame size would then be created for. That breaks the
+  requirement for a frame buffer to be no larger than its attachments
+  (`VUID-VkFramebufferCreateInfo-pAttachments-00882`) and hangs the GPU — the Android emulator aborts
+  with `Encountered device lost`. `RenderContext::Resize()` therefore re-creates the surface for the
+  very same window whenever its extent does not match the size the view is being resized to, which
+  samples the window anew and is a no-op on the platforms reporting the geometry of a window as the
+  capabilities of its surface change.
+
+## App implementation details
+
+[`Android::App`](App/Include/Methane/Platform/Android/App.h) derives from [`Base::App`](../Base/App)
+and runs the Native Activity event loop in `Run()`. Points worth knowing:
+
+- **Event loop** polls the glue looper with `ALooper_pollOnce()`, blocking indefinitely while there
+  is nothing to do and not blocking at all while there is a frame to render, a deferred message to
+  write to the log or an application view size to re-apply. Rendering therefore resumes as soon as
+  the window is created and stops completely while the application is in the background.
+- **Window life-cycle** is driven by the `APP_CMD_INIT_WINDOW` / `APP_CMD_TERM_WINDOW` commands: the
+  graphics context is initialized on the first window and the environment is re-read on each
+  following one, while `APP_CMD_WINDOW_RESIZED` and `APP_CMD_CONFIG_CHANGED` resize the frame
+  buffers, which also covers device rotation.
+- **Input events** are translated from the `AInputEvent` queue. Touch events are mapped to mouse
+  events, with the number of touches which are down selecting the button — one finger acts as the
+  left button, two as the right and three as the middle — so the existing camera and application
+  controllers work unchanged. The Back button closes the application when it is released.
+- **Alerts** are written to the Android log instead of a dialog box, because showing a dialog would
+  require Java code; an alert of `Message::Type::Error` closes the application, as there is no way
+  for the user to dismiss it.
+- **`Close()`** calls `ANativeActivity_finish()`, which asks the system to finish the activity and
+  makes the event loop exit on the following `destroyRequested` flag.
+- **Full-screen** is the only mode the window supports: `SetFullScreen()` just forwards to the base
+  implementation, which updates the stored application setting and releases the pressed keys only
+  when the requested mode differs from the stored one, and returns `false` without changing anything
+  when it does not, while the window keeps covering the whole screen either way. The content scaling
+  factor and the font resolution are taken from the display density reported in the activity
+  configuration.
+
+## Input/Keyboard
+
+`Keyboard::NativeKey` holds the `AKEYCODE_*` key code and the `AMETA_*` meta-state mask of the key
+event. `Keyboard::KeyConverter` maps them to the platform-independent `Keyboard::Key` and
+`Keyboard::ModifierMask` values. `AKEYCODE_BACK` is mapped to `Keyboard::Key::Escape`, and because no
+application action is bound to that key, `Android::App` closes the application itself when the
+hardware or gesture Back button is released.
+
+## Utils
+
+An Android application has no executable file and no resource directory which could be found from
+the process itself, as it is packaged in the APK and run by the Native Activity. `Android::App`
+therefore takes these locations from the `ANativeActivity` instance and passes them to
+`SetApplicationDataDir()` and `SetApplicationPackageName()`, which back the platform-independent
+functions declared in [`Methane/Platform/Utils.h`](../Base/Utils/Include/Methane/Platform/Utils.h):
+
+- `GetExecutableDir()` and `GetResourceDir()` return the internal data directory of the application.
+- `GetExecutableFileName()` returns the name of the application package.
+- `PrintToDebugOutput()` writes to the Android log with `__android_log_write()`, so messages are
+  visible in `adb logcat`. The log tag is set to the application name by `Android::App` and
+  defaults to `MethaneKit`; `SetLogTag()` can change it.
+
+## Build and packaging
+
+See the [Android Build with Android NDK](../../../Build/README.md#android-build-with-android-ndk)
+section of the build instructions for the NDK prerequisites, the CMake presets and the
+[Build/Android/Build.sh](../../../Build/Android/Build.sh) script. Applications are built as shared
+libraries and packaged to a signed APK by
+[MethaneAndroidPackaging.cmake](../../../CMake/MethaneAndroidPackaging.cmake) with the `aapt2`,
+`zipalign` and `apksigner` tools of the Android SDK build-tools, again without Gradle.
