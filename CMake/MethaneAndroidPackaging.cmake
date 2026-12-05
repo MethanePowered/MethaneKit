@@ -288,6 +288,17 @@ function(add_methane_android_package)
     #       file(GENERATE) below into a separate manifest for every configuration
     set(METHANE_ANDROID_DEBUGGABLE "$<IF:$<CONFIG:Debug>,true,false>")
 
+    # NOTE: the Tracy profiling client listens for the connection of the profiler on a TCP socket, which
+    #       Android lets an application open only when it holds the INTERNET permission, so that the
+    #       permission is declared in the manifest of the profiling builds alone and no other build of an
+    #       application asks for the network access it does not use.
+    if (METHANE_TRACY_PROFILING_ENABLED)
+        set(METHANE_ANDROID_PERMISSIONS
+            "\n    <!-- Required by the Tracy profiling client to listen for the connection of the profiler -->\n    <uses-permission android:name=\"android.permission.INTERNET\" />")
+    else()
+        set(METHANE_ANDROID_PERMISSIONS "")
+    endif()
+
     configure_file("${METHANE_KIT_SOURCE_DIR}/Resources/Configs/Android/AndroidManifest.xml.in"
                    "${APK_MANIFEST_TEMPLATE_PATH}" @ONLY)
     file(GENERATE OUTPUT "${APK_MANIFEST_PATH}" INPUT "${APK_MANIFEST_TEMPLATE_PATH}")

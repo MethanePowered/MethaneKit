@@ -190,6 +190,15 @@ jobs:
             add_tracy_app: false
             install_vulkan_sdk: false
 
+          - os: ubuntu-latest
+            name: "Android_VK_Profile"
+            config_preset: "Ninja-And-VK-Profile"
+            build_preset: "Ninja-And-VK-Profile"
+            named_logo: Android
+            run_tests: false
+            add_tracy_app: true
+            install_vulkan_sdk: false
+
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
 

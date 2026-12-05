@@ -17,6 +17,7 @@
 
     <uses-sdk android:minSdkVersion="@METHANE_ANDROID_MIN_SDK_VERSION@"
               android:targetSdkVersion="@METHANE_ANDROID_TARGET_SDK_VERSION@" />
+@METHANE_ANDROID_PERMISSIONS@
 
     <!-- Methane Kit renders with Vulkan 1.1 on Android, which is available since Android 9 (API 28) -->
     <uses-feature android:name="android.hardware.vulkan.version"
