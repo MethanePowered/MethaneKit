@@ -195,7 +195,22 @@ void RenderContext::Resize(const FrameSize& frame_size)
 
     Context<Base::RenderContext>::Resize(frame_size);
 
-    InitializeNativeSwapchain();
+    try
+    {
+        InitializeNativeSwapchain();
+    }
+    catch(const vk::SurfaceLostKHRError&)
+    {
+        // The window the surface was created for no longer exists, which happens on Android where the
+        // native window is destroyed every time the application goes to the background and is created
+        // anew when it returns to the foreground, so that the surface is re-created for the current
+        // window of the application environment the same way as it is done in GetNextFrameBufferIndex().
+        // NOTE: the swapchain created for the lost surface is already destroyed by
+        //       ReleaseNativeSwapchainResources() above (VUID-vkDestroySurfaceKHR-surface-01266).
+        ResetNativeSurface();
+        InitializeNativeSwapchain();
+    }
+
     UpdateFrameBufferIndex();
 }
 
@@ -325,13 +340,12 @@ uint32_t RenderContext::GetNextFrameBufferIndex()
 
         case eErrorSurfaceLostKHR:
             // NOTE: the swapchain created for the lost surface has to be destroyed before the surface itself
-            // (VUID-vkDestroySurfaceKHR-surface-01266), and reset() is used instead of release() used here before,
-            // which only gave up the handle ownership, leaking the surface object and leaving it bound to the window.
-            // Swapchain resources are released and re-initialized directly instead of calling ResetNativeSwapchain(),
-            // because the latter calls UpdateFrameBufferIndex(), which would re-enter this function recursively.
+            // (VUID-vkDestroySurfaceKHR-surface-01266), which is why ReleaseNativeSwapchainResources() is called
+            // before ResetNativeSurface(). Swapchain resources are released and re-initialized directly instead
+            // of calling ResetNativeSwapchain(), because the latter calls UpdateFrameBufferIndex(), which would
+            // re-enter this function recursively.
             ReleaseNativeSwapchainResources();
-            m_vk_unique_surface.reset();
-            m_vk_unique_surface = Platform::CreateVulkanSurfaceForWindow(static_cast<System&>(Rhi::ISystem::Get()).GetNativeInstance(), m_app_env);
+            ResetNativeSurface();
             InitializeNativeSwapchain();
             // Image was not acquired, and it has to be taken from the newly created swapchain.
             retry_acquire = true;
@@ -494,6 +508,15 @@ RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::Pres
         swap_extent,
         image_count
     };
+}
+
+void RenderContext::ResetNativeSurface()
+{
+    META_FUNCTION_TASK();
+    // NOTE: reset() is used instead of release() used here before, which only gave up the handle ownership,
+    //       leaking the surface object and leaving it bound to the window it was created for.
+    m_vk_unique_surface.reset();
+    m_vk_unique_surface = Platform::CreateVulkanSurfaceForWindow(static_cast<System&>(Rhi::ISystem::Get()).GetNativeInstance(), m_app_env);
 }
 
 void RenderContext::InitializeNativeSwapchain()

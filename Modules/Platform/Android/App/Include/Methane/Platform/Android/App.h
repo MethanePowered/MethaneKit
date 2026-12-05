@@ -77,19 +77,28 @@ private:
     void InitWindow();
     void TerminateWindow();
     void ResizeWindow();
+    void ResizeView(const Data::FrameSize& frame_size);
     void UpdateDisplayDensity();
     void UpdateTouchMouseButton(uint32_t touches_count, Input::Mouse::ButtonState button_state);
 
     [[nodiscard]] bool IsReadyToRender() const noexcept;
+    [[nodiscard]] bool IsWindowResizeRequired() const noexcept;
+    [[nodiscard]] int  GetPollTimeoutMs() const;
 
     AppEnvironment       m_env{ };
     bool                 m_is_context_initialized = false;
     bool                 m_is_app_initialized     = false;
     bool                 m_is_window_active       = false;
+    bool                 m_is_paused              = false;
     bool                 m_has_focus              = false;
     float                m_content_scaling_factor = 1.F;
     uint32_t             m_font_resolution_dpi    = 160U;
     Input::Mouse::Button m_pressed_mouse_button   = Input::Mouse::Button::Unknown;
+
+    // Re-applying the view size is retried a limited number of times after every window event,
+    // so that a resize which keeps failing can not spin the event processing loop in Run()
+    bool                 m_is_window_resize_required   = false;
+    uint32_t             m_window_resize_attempts_left = 0U;
 
     static App*         s_instance_ptr;    // NOSONAR - static instance is required by the Native Activity callbacks
     static android_app* s_native_app_ptr;  // NOSONAR - static instance is required by the application entry point

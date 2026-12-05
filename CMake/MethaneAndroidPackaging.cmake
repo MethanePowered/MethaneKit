@@ -100,7 +100,8 @@ endfunction()
 
 # Finds the Android SDK tools required for APK packaging and sets the following variables
 # in the parent scope, leaving METHANE_ANDROID_PACKAGING_FOUND false when any of them is missing:
-#   METHANE_ANDROID_PACKAGING_FOUND, METHANE_AAPT2, METHANE_ZIPALIGN, METHANE_APKSIGNER, METHANE_ANDROID_JAR
+#   METHANE_ANDROID_PACKAGING_FOUND, METHANE_AAPT2, METHANE_ZIPALIGN, METHANE_APKSIGNER,
+#   METHANE_JAR, METHANE_ANDROID_JAR
 function(find_android_packaging_tools)
     set(METHANE_ANDROID_PACKAGING_FOUND FALSE PARENT_SCOPE)
 
@@ -136,6 +137,15 @@ function(find_android_packaging_tools)
         return()
     endif()
 
+    # The Java Development Kit is required by apksigner and keytool anyway, and its "jar" tool is the only
+    # one available everywhere which can zip the package with uncompressed entries (see MethaneAndroidApk.cmake)
+    find_program(METHANE_JAR NAMES jar HINTS "$ENV{JAVA_HOME}/bin")
+    if (NOT METHANE_JAR)
+        message(WARNING "METHANE Android APK packaging is disabled: 'jar' from the Java Development Kit "
+                        "was not found in PATH or in JAVA_HOME")
+        return()
+    endif()
+
     set(METHANE_ANDROID_SDK_DIR "${ANDROID_SDK_DIR}" PARENT_SCOPE)
     set(METHANE_ANDROID_JAR "${ANDROID_JAR}" PARENT_SCOPE)
     set(METHANE_ANDROID_PACKAGING_FOUND TRUE PARENT_SCOPE)
@@ -147,7 +157,13 @@ endfunction()
 # Returns the key store used to sign APK packages, generating a debug key store
 # in the build directory when neither configured nor default one exists
 function(get_android_keystore OUT_KEYSTORE)
-    if (METHANE_ANDROID_KEYSTORE AND EXISTS "${METHANE_ANDROID_KEYSTORE}")
+    if (METHANE_ANDROID_KEYSTORE)
+        # NOTE: an explicitly selected key store is never silently replaced with the debug one,
+        #       which would sign the packages with a different key than the one asked for
+        if (NOT EXISTS "${METHANE_ANDROID_KEYSTORE}")
+            message(FATAL_ERROR "METHANE_ANDROID_KEYSTORE is set to '${METHANE_ANDROID_KEYSTORE}', "
+                                "but no such key store file exists")
+        endif()
         set(${OUT_KEYSTORE} "${METHANE_ANDROID_KEYSTORE}" PARENT_SCOPE)
         return()
     endif()
@@ -213,16 +229,22 @@ function(add_methane_android_package)
         return()
     endif()
 
-    if (NOT DEFINED METHANE_ANDROID_PACKAGING_FOUND)
+    # NOTE: the lookup result is kept in a global property instead of the CMake cache, so that it is reused
+    #       by all application targets of the current configure run, but is not persisted to the following
+    #       runs, which would otherwise keep the APK targets disabled after the SDK tools are installed
+    get_property(IS_PACKAGING_LOOKUP_DONE GLOBAL PROPERTY METHANE_ANDROID_PACKAGING_LOOKUP_DONE)
+    if (NOT IS_PACKAGING_LOOKUP_DONE)
         find_android_packaging_tools()
-        # Cache the lookup results to run it only once for all application targets
-        set(METHANE_ANDROID_PACKAGING_FOUND ${METHANE_ANDROID_PACKAGING_FOUND} CACHE INTERNAL "" FORCE)
-        set(METHANE_ANDROID_JAR "${METHANE_ANDROID_JAR}" CACHE INTERNAL "" FORCE)
+        set_property(GLOBAL PROPERTY METHANE_ANDROID_PACKAGING_LOOKUP_DONE TRUE)
+        set_property(GLOBAL PROPERTY METHANE_ANDROID_PACKAGING_FOUND ${METHANE_ANDROID_PACKAGING_FOUND})
+        set_property(GLOBAL PROPERTY METHANE_ANDROID_JAR "${METHANE_ANDROID_JAR}")
     endif()
 
+    get_property(METHANE_ANDROID_PACKAGING_FOUND GLOBAL PROPERTY METHANE_ANDROID_PACKAGING_FOUND)
     if (NOT METHANE_ANDROID_PACKAGING_FOUND)
         return()
     endif()
+    get_property(METHANE_ANDROID_JAR GLOBAL PROPERTY METHANE_ANDROID_JAR)
 
     get_android_keystore(APK_KEYSTORE)
     if (NOT APK_KEYSTORE)
@@ -230,12 +252,18 @@ function(add_methane_android_package)
         return()
     endif()
 
+    # NOTE: package paths are per-configuration, because the multi-config generators used by the Android
+    #       presets build all configurations in one build directory, and because the manifest generated
+    #       below differs between them
     set(APK_BUILD_DIR "${CMAKE_CURRENT_BINARY_DIR}/${APK_TARGET}/Apk")
-    set(APK_MANIFEST_PATH "${APK_BUILD_DIR}/AndroidManifest.xml")
-    set(APK_BASE_PATH "${APK_BUILD_DIR}/${APK_TARGET}-base.apk")
-    set(APK_UNALIGNED_PATH "${APK_BUILD_DIR}/${APK_TARGET}-unaligned.apk")
-    set(APK_ALIGNED_PATH "${APK_BUILD_DIR}/${APK_TARGET}-aligned.apk")
-    set(APK_SIGNED_PATH "${CMAKE_CURRENT_BINARY_DIR}/${APK_TARGET}.apk")
+    set(APK_CONFIG_DIR "${APK_BUILD_DIR}/$<CONFIG>")
+    set(APK_MANIFEST_TEMPLATE_PATH "${APK_BUILD_DIR}/AndroidManifest.xml.gen")
+    set(APK_MANIFEST_PATH "${APK_CONFIG_DIR}/AndroidManifest.xml")
+    set(APK_BASE_PATH "${APK_CONFIG_DIR}/${APK_TARGET}-base.apk")
+    set(APK_UNALIGNED_PATH "${APK_CONFIG_DIR}/${APK_TARGET}-unaligned.apk")
+    set(APK_ALIGNED_PATH "${APK_CONFIG_DIR}/${APK_TARGET}-aligned.apk")
+    set(APK_SIGNED_DIR "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>")
+    set(APK_SIGNED_PATH "${APK_SIGNED_DIR}/${APK_TARGET}.apk")
 
     # Configure the application manifest, which declares the Native Activity
     # and the name of the native library loaded by it
@@ -252,18 +280,21 @@ function(add_methane_android_package)
     endif()
     set(METHANE_ANDROID_VERSION_CODE "${APK_BUILD_NUMBER}")
     set(METHANE_APP_LONG_VERSION "${APK_VERSION}")
-    if (CMAKE_BUILD_TYPE STREQUAL "Debug")
-        set(METHANE_ANDROID_DEBUGGABLE "true")
-    else()
-        set(METHANE_ANDROID_DEBUGGABLE "false")
-    endif()
+    # NOTE: the configuration is known at build time only with the multi-config generators used by the
+    #       Android presets, so that the debuggable flag is a generator expression which is evaluated by
+    #       file(GENERATE) below into a separate manifest for every configuration
+    set(METHANE_ANDROID_DEBUGGABLE "$<IF:$<CONFIG:Debug>,true,false>")
 
     configure_file("${METHANE_KIT_SOURCE_DIR}/Resources/Configs/Android/AndroidManifest.xml.in"
-                   "${APK_MANIFEST_PATH}" @ONLY)
+                   "${APK_MANIFEST_TEMPLATE_PATH}" @ONLY)
+    file(GENERATE OUTPUT "${APK_MANIFEST_PATH}" INPUT "${APK_MANIFEST_TEMPLATE_PATH}")
 
     add_custom_command(OUTPUT "${APK_SIGNED_PATH}"
         COMMENT "Packaging Android APK of application ${APK_TARGET}"
-        DEPENDS "${APK_MANIFEST_PATH}" "$<TARGET_FILE:${APK_TARGET}>"
+        # NOTE: the key store is a dependency, so that the package is re-signed after it is replaced
+        DEPENDS "${APK_MANIFEST_PATH}" "${APK_KEYSTORE}" "$<TARGET_FILE:${APK_TARGET}>"
+        # 0. Create the output directories of the package, which aapt2 does not create itself
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${APK_CONFIG_DIR}" "${APK_SIGNED_DIR}"
         # 1. Compile the application manifest to the binary XML inside the base package
         COMMAND "${METHANE_AAPT2}" link
                 --manifest "${APK_MANIFEST_PATH}"
@@ -275,9 +306,10 @@ function(add_methane_android_package)
         COMMAND "${CMAKE_COMMAND}"
                 "-DAPK_BASE_PATH=${APK_BASE_PATH}"
                 "-DAPK_OUT_PATH=${APK_UNALIGNED_PATH}"
-                "-DAPK_STAGE_DIR=${APK_BUILD_DIR}/Stage"
+                "-DAPK_STAGE_DIR=${APK_CONFIG_DIR}/Stage"
                 "-DNATIVE_LIB_PATH=$<TARGET_FILE:${APK_TARGET}>"
                 "-DANDROID_ABI=${ANDROID_ABI}"
+                "-DJAR_TOOL=${METHANE_JAR}"
                 -P "${METHANE_KIT_SOURCE_DIR}/CMake/MethaneAndroidApk.cmake"
         # 3. Align the package entries, which is required before signing
         COMMAND "${METHANE_ZIPALIGN}" -f 4 "${APK_UNALIGNED_PATH}" "${APK_ALIGNED_PATH}"
@@ -294,7 +326,7 @@ function(add_methane_android_package)
 
     add_custom_target(${APK_TARGET}Apk ALL
         DEPENDS "${APK_SIGNED_PATH}"
-        SOURCES "${APK_MANIFEST_PATH}"
+        SOURCES "${METHANE_KIT_SOURCE_DIR}/Resources/Configs/Android/AndroidManifest.xml.in"
     )
 
     add_dependencies(${APK_TARGET}Apk ${APK_TARGET})

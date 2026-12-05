@@ -46,32 +46,35 @@ which creates the surface with the `VK_KHR_android_surface` extension.
 [`Android::App`](App/Include/Methane/Platform/Android/App.h) derives from [`Base::App`](../Base/App)
 and runs the Native Activity event loop in `Run()`. Points worth knowing:
 
-- **Event loop** polls the glue looper with `ALooper_pollOnce()`, blocking indefinitely while the
-  application is not ready to render and not blocking at all while it is, so that rendering resumes
-  as soon as the window is created and stops completely while the application is in the background.
+- **Event loop** polls the glue looper with `ALooper_pollOnce()`, blocking indefinitely while there
+  is nothing to do and not blocking at all while there is a frame to render, a deferred message to
+  write to the log or an application view size to re-apply. Rendering therefore resumes as soon as
+  the window is created and stops completely while the application is in the background.
 - **Window life-cycle** is driven by the `APP_CMD_INIT_WINDOW` / `APP_CMD_TERM_WINDOW` commands: the
   graphics context is initialized on the first window and the environment is re-read on each
   following one, while `APP_CMD_WINDOW_RESIZED` and `APP_CMD_CONFIG_CHANGED` resize the frame
   buffers, which also covers device rotation.
 - **Input events** are translated from the `AInputEvent` queue. Touch events are mapped to mouse
-  events, with the number of simultaneous touches selecting the button — one finger acts as the left
-  button, two as the right and three as the middle — so the existing camera and application
-  controllers work unchanged.
+  events, with the number of touches which are down selecting the button — one finger acts as the
+  left button, two as the right and three as the middle — so the existing camera and application
+  controllers work unchanged. The Back button closes the application when it is released.
 - **Alerts** are written to the Android log instead of a dialog box, because showing a dialog would
   require Java code; an alert of `Message::Type::Error` closes the application, as there is no way
   for the user to dismiss it.
 - **`Close()`** calls `ANativeActivity_finish()`, which asks the system to finish the activity and
   makes the event loop exit on the following `destroyRequested` flag.
-- **Full-screen** is the only supported mode: the window always covers the whole screen, so
-  `SetFullScreen(false)` is ignored and the content scaling factor and font resolution are taken
-  from the display density reported in the activity configuration.
+- **Full-screen** is the only mode the window supports: `SetFullScreen()` only updates the stored
+  application setting and releases the pressed keys through the base implementation, while the
+  window keeps covering the whole screen either way. The content scaling factor and the font
+  resolution are taken from the display density reported in the activity configuration.
 
 ## Input/Keyboard
 
 `Keyboard::NativeKey` holds the `AKEYCODE_*` key code and the `AMETA_*` meta-state mask of the key
 event. `Keyboard::KeyConverter` maps them to the platform-independent `Keyboard::Key` and
-`Keyboard::ModifierMask` values. `AKEYCODE_BACK` is mapped to `Keyboard::Key::Escape`, so that the
-hardware or gesture Back button closes the application the way the Escape key does on desktop.
+`Keyboard::ModifierMask` values. `AKEYCODE_BACK` is mapped to `Keyboard::Key::Escape`, and because no
+application action is bound to that key, `Android::App` closes the application itself when the
+hardware or gesture Back button is released.
 
 ## Utils
 

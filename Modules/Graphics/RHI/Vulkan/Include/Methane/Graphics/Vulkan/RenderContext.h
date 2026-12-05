@@ -119,6 +119,7 @@ private:
     // Present mode is chosen by the context V-Sync setting, unless it is explicitly forced with the argument.
     [[nodiscard]] NativeSwapchain CreateNativeSwapchain(Opt<vk::PresentModeKHR> forced_present_mode_opt = {}) const;
 
+    void ResetNativeSurface();
     void InitializeNativeSwapchain();
     void PrimeSurfacePresentation();
     void ReleaseNativeSwapchainResources();

@@ -35,6 +35,7 @@ sources are built for all platforms with no Android-specific code in them.
 #include <Methane/Platform/Android/Utils.h>
 #include <Methane/Instrumentation.h>
 
+#include <android/native_activity.h>
 #include <android_native_app_glue.h>
 
 #include <string>
@@ -48,11 +49,20 @@ extern "C" void android_main(android_app* native_app_ptr) // NOSONAR - Native Ac
     Methane::Platform::Android::App::SetNativeApp(native_app_ptr);
 
     // Command line arguments are not passed to Android applications, but the application entry point
-    // is parsing them with CLI11, which requires the program name to be passed as the first argument
+    // is parsing them with CLI11, which requires the program name to be passed as the first argument.
+    // The null pointer after it terminates the argument vector the way a portable main() expects it.
     const std::string process_name = Methane::Platform::Android::GetProcessName();
-    const char* arg_values[] = { process_name.empty() ? "MethaneApp" : process_name.c_str() }; // NOSONAR - non-const array is required by the entry point signature
+    const char* arg_values[] = { process_name.empty() ? "MethaneApp" : process_name.c_str(), nullptr }; // NOSONAR - non-const array is required by the entry point signature
 
     MethaneAppMain(1, arg_values);
+
+    // The activity is finished by Methane::Platform::Android::App::Close() during the normal shutdown,
+    // but the entry point can also return before the event loop is started, for example when the command
+    // line arguments are invalid, in which case the activity would stay visible and unresponsive
+    if (!native_app_ptr->destroyRequested)
+    {
+        ANativeActivity_finish(native_app_ptr->activity);
+    }
 
     Methane::Platform::Android::App::SetNativeApp(nullptr);
 }

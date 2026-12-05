@@ -51,7 +51,10 @@
   ```console
   sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34"
   ```
-  - Java Runtime, which is required by the `apksigner` tool from the Android SDK build tools
+  - Java Development Kit (JDK) with `keytool` and `jar` available in `PATH` or in `JAVA_HOME`,
+    which are required to generate the debug signing key store and to zip the APK package,
+    along with the `apksigner` tool from the Android SDK build tools which also runs on Java.
+    APK packaging is disabled with a warning when any of these tools is missing.
   - Android 9 (API level 28) or later device or emulator with Vulkan 1.1 support
   
 ## Fetch Sources
@@ -242,10 +245,15 @@ including installation of the built APK packages to the connected device:
 Built APK packages can be installed and run on a device or emulator with the Android SDK platform tools:
 
 ```console
-adb install -r Build/Output/Android/Build/Apps/01-HelloTriangle/MethaneHelloTriangle.apk
+adb install -r Build/Output/Android/Install/Apps/MethaneHelloTriangle.apk
 adb shell am start -n com.methanepowered.methanehellotriangle/android.app.NativeActivity
-adb logcat -s MethaneHelloTriangle
+adb logcat -s "Methane Hello Triangle"
 ```
+
+The log tag of an application is its name as it is passed to `Graphics::CombinedAppSettings`,
+which is `Methane Hello Triangle` for the tutorial above, and not the name of its CMake target.
+Packages which were built but not installed with the `install` target are in the
+`<build-dir>/Apps/<tutorial>/<configuration>` directory.
 
 Note that Methane Kit applications have no window title and no message dialogs on Android, so that
 the heads-up display is shown in the application user interface and all messages, including errors,

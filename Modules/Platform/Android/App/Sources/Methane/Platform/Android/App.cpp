@@ -31,6 +31,7 @@ Android application implementation.
 
 #include <android/configuration.h>
 #include <android/input.h>
+#include <android/keycodes.h>
 #include <android/log.h>
 #include <android/looper.h>
 #include <android/native_activity.h>
@@ -65,6 +66,10 @@ namespace pin = Methane::Platform::Input;
 
 // Density of the "medium" screen used as a base of the content scaling factor calculation
 static constexpr int32_t g_default_display_density = ACONFIGURATION_DENSITY_DEFAULT; // 160 dpi
+
+// Number of attempts to re-apply the application view size which is required to continue rendering,
+// counted from the last window event, see App::IsWindowResizeRequired() for the details
+static constexpr uint32_t g_max_window_resize_attempts = 3U;
 
 App* App::s_instance_ptr = nullptr;
 android_app* App::s_native_app_ptr = nullptr;
@@ -154,10 +159,9 @@ int App::Run(const RunArgs& args)
         int poll_events = 0;
 
         // NOTE: poll timeout is evaluated on every iteration intentionally, because the application
-        //       becomes ready to render while the polled events are processed below: pending events
-        //       are polled without blocking while there is a frame to render, otherwise the thread
-        //       is blocked until the next event arrives to save the device battery.
-        while (ALooper_pollOnce(IsReadyToRender() ? 0 : -1, nullptr, &poll_events,
+        //       becomes ready to render or gets other work to do while the polled events are processed
+        //       below, see GetPollTimeoutMs() for the details.
+        while (ALooper_pollOnce(GetPollTimeoutMs(), nullptr, &poll_events,
                                 reinterpret_cast<void**>(&poll_source_ptr)) >= 0) // NOSONAR - Android C API uses void** output argument
         {
             if (poll_source_ptr)
@@ -175,6 +179,14 @@ int App::Run(const RunArgs& args)
         {
             ShowAlert(GetDeferredMessage());
             ResetDeferredMessage();
+        }
+
+        // Re-apply the view size required to continue rendering: the window event which would do it
+        // may have been processed already before the swapchain of the render context went out of date
+        if (IsWindowResizeRequired())
+        {
+            --m_window_resize_attempts_left;
+            ResizeWindow();
         }
 
         if (!IsReadyToRender())
@@ -258,16 +270,45 @@ void App::Close()
 
 bool App::IsReadyToRender() const noexcept
 {
-    return m_is_app_initialized && m_is_window_active && m_has_focus &&
-           !IsMinimized() && !IsResizeRequiredToRender();
+    return m_is_app_initialized && m_is_window_active && !m_is_paused && m_has_focus &&
+           !m_is_window_resize_required && !IsMinimized() && !IsResizeRequiredToRender();
+}
+
+bool App::IsWindowResizeRequired() const noexcept
+{
+    return (m_is_window_resize_required || IsResizeRequiredToRender()) &&
+           m_window_resize_attempts_left > 0U;
+}
+
+int App::GetPollTimeoutMs() const
+{
+    // Pending events are polled without blocking while the event processing loop in Run() has work
+    // to do: a frame to render, a deferred message to write to the log or a view size to re-apply.
+    // Otherwise the thread is blocked until the next event arrives to save the device battery.
+    return IsReadyToRender() || HasDeferredMessage() || IsWindowResizeRequired() ? 0 : -1;
 }
 
 void App::OnAppCommand(android_app* native_app_ptr, int32_t cmd)
 {
     META_FUNCTION_TASK();
-    if (auto* const app_ptr = static_cast<App*>(native_app_ptr->userData))
+    auto* const app_ptr = static_cast<App*>(native_app_ptr->userData);
+    if (!app_ptr)
+        return;
+
+    // NOTE: exceptions must not propagate through the C callbacks of the Android Native App Glue,
+    //       which would terminate the process while unwinding its C stack frames, so that an error
+    //       is reported as a deferred message written to the log by the event loop in Run() instead
+    try
     {
         app_ptr->HandleAppCommand(cmd);
+    }
+    catch(const std::exception& e) // NOSONAR - general exception type is caught intentionally here
+    {
+        app_ptr->Alert({ Message::Type::Error, "Application Event Handling Error", e.what() }, true);
+    }
+    catch(...) // NOSONAR - all exception types are caught intentionally here
+    {
+        app_ptr->Alert({ Message::Type::Error, "Application Event Handling Error", "Unknown exception occurred." }, true);
     }
 }
 
@@ -278,7 +319,20 @@ int32_t App::OnInputEvent(android_app* native_app_ptr, AInputEvent* input_event_
     if (!app_ptr || !input_event_ptr)
         return 0;
 
-    return app_ptr->HandleInputEvent(*input_event_ptr) ? 1 : 0;
+    // NOTE: see the note on the exception handling in OnAppCommand() above
+    try
+    {
+        return app_ptr->HandleInputEvent(*input_event_ptr) ? 1 : 0;
+    }
+    catch(const std::exception& e) // NOSONAR - general exception type is caught intentionally here
+    {
+        app_ptr->Alert({ Message::Type::Error, "Application Input Error", e.what() }, true);
+    }
+    catch(...) // NOSONAR - all exception types are caught intentionally here
+    {
+        app_ptr->Alert({ Message::Type::Error, "Application Input Error", "Unknown exception occurred." }, true);
+    }
+    return 0;
 }
 
 void App::HandleAppCommand(int32_t cmd)
@@ -287,6 +341,7 @@ void App::HandleAppCommand(int32_t cmd)
     switch(cmd)
     {
     case APP_CMD_INIT_WINDOW:
+        m_window_resize_attempts_left = g_max_window_resize_attempts;
         InitWindow();
         break;
 
@@ -297,11 +352,13 @@ void App::HandleAppCommand(int32_t cmd)
     case APP_CMD_WINDOW_RESIZED:
     case APP_CMD_WINDOW_REDRAW_NEEDED:
     case APP_CMD_CONTENT_RECT_CHANGED:
+        m_window_resize_attempts_left = g_max_window_resize_attempts;
         ResizeWindow();
         break;
 
     case APP_CMD_CONFIG_CHANGED:
         UpdateDisplayDensity();
+        m_window_resize_attempts_left = g_max_window_resize_attempts;
         ResizeWindow();
         break;
 
@@ -315,9 +372,17 @@ void App::HandleAppCommand(int32_t cmd)
         SetKeyboardFocus(false);
         break;
 
+    case APP_CMD_START:
+    case APP_CMD_RESUME:
+        m_is_paused = false;
+        break;
+
+    // NOTE: the keyboard focus is intentionally NOT cleared here, because Android does not guarantee
+    //       that a focus event follows the pause/resume cycle, which would otherwise leave rendering
+    //       blocked after resume. Background rendering is stopped by the pause state instead.
     case APP_CMD_PAUSE:
     case APP_CMD_STOP:
-        m_has_focus = false;
+        m_is_paused = true;
         break;
 
     default:
@@ -331,7 +396,12 @@ void App::InitWindow()
     META_FUNCTION_TASK();
     const Data::FrameSize frame_size = m_env.GetNativeWindowSize();
     if (!frame_size.GetWidth() || !frame_size.GetHeight())
+    {
+        // NOTE: the native window is not guaranteed to have a valid size when it is created,
+        //       in which case the window is initialized by ResizeWindow() below as soon as
+        //       its actual size is reported by one of the window events.
         return;
+    }
 
     m_is_window_active = true;
     ChangeWindowBounds(Data::FrameRect(Data::Point2I(0, 0), frame_size));
@@ -344,6 +414,7 @@ void App::InitWindow()
         {
             m_is_app_initialized = InitWithErrorHandling();
         }
+        m_is_window_resize_required = false;
         return;
     }
 
@@ -351,7 +422,7 @@ void App::InitWindow()
     // Vulkan surface of the render context is bound to the previous window and is reported as lost
     // by the swapchain, in response to which it is re-created by the Vulkan RHI implementation from
     // the native window taken from the Native Activity application instance kept in the environment.
-    Resize(frame_size, false);
+    ResizeView(frame_size);
 }
 
 void App::TerminateWindow()
@@ -370,15 +441,40 @@ void App::TerminateWindow()
 void App::ResizeWindow()
 {
     META_FUNCTION_TASK();
-    if (!m_is_app_initialized || !m_is_window_active)
-        return;
-
     const Data::FrameSize frame_size = m_env.GetNativeWindowSize();
     if (!frame_size.GetWidth() || !frame_size.GetHeight())
         return;
 
+    if (!m_is_context_initialized || !m_is_window_active)
+    {
+        // The window was created with no size yet, so that it is initialized here
+        // with the size reported by the window event which has triggered this resize
+        InitWindow();
+        return;
+    }
+
+    if (!m_is_app_initialized)
+        return;
+
     ChangeWindowBounds(Data::FrameRect(Data::Point2I(0, 0), frame_size));
-    Resize(frame_size, false);
+    ResizeView(frame_size);
+}
+
+void App::ResizeView(const Data::FrameSize& frame_size)
+{
+    META_FUNCTION_TASK();
+    try
+    {
+        Resize(frame_size, false);
+        m_is_window_resize_required = false;
+    }
+    catch(const AppViewResizeRequiredError&)
+    {
+        // The native window was resized again while the application view was being resized,
+        // which happens for example during the device rotation, so that the resize is re-applied
+        // by the event processing loop in Run() with the size the window has settled on
+        m_is_window_resize_required = true;
+    }
 }
 
 void App::UpdateDisplayDensity()
@@ -435,14 +531,20 @@ bool App::HandleMotionEvent(const AInputEvent& input_event)
         ProcessInputWithErrorHandling(&pin::IActionController::OnMousePositionChanged, touch_position);
         return true;
 
-    case AMOTION_EVENT_ACTION_UP:
     case AMOTION_EVENT_ACTION_POINTER_UP:
+        // NOTE: the pointer which goes up is still counted in the event, so that the button is
+        //       switched to the one of the touches which remain down instead of being released
         ProcessInputWithErrorHandling(&pin::IActionController::OnMousePositionChanged, touch_position);
-        UpdateTouchMouseButton(touches_count, pin::Mouse::ButtonState::Released);
+        UpdateTouchMouseButton(touches_count - 1U, pin::Mouse::ButtonState::Pressed);
+        return true;
+
+    case AMOTION_EVENT_ACTION_UP:
+        ProcessInputWithErrorHandling(&pin::IActionController::OnMousePositionChanged, touch_position);
+        UpdateTouchMouseButton(0U, pin::Mouse::ButtonState::Released);
         return true;
 
     case AMOTION_EVENT_ACTION_CANCEL:
-        UpdateTouchMouseButton(touches_count, pin::Mouse::ButtonState::Released);
+        UpdateTouchMouseButton(0U, pin::Mouse::ButtonState::Released);
         ProcessInputWithErrorHandling(&pin::IActionController::OnMouseInWindowChanged, false);
         return true;
 
@@ -499,6 +601,15 @@ bool App::HandleKeyEvent(const AInputEvent& input_event)
 
     ProcessInputWithErrorHandling(&pin::IActionController::OnModifiersChanged, key_converter.GetModifiers());
     ProcessInputWithErrorHandling(&pin::IActionController::OnKeyboardChanged, key, key_state);
+
+    // NOTE: the Escape key the Back button is translated to is not bound to any application action,
+    //       and returning false here would let Android finish the activity without the application
+    //       shutting itself down, so that it is closed explicitly when the Back button is released
+    if (native_key.code == AKEYCODE_BACK && key_state == pin::Keyboard::KeyState::Released)
+    {
+        Close();
+    }
+
     return true;
 }
 
