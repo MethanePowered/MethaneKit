@@ -557,9 +557,22 @@ void RenderContext::InitializeNativeSwapchain()
 
     // Acquire first image from swapchain
     const vk::UniqueFence first_image_fence = m_vk_device.createFenceUnique(vk::FenceCreateInfo());
-    const vk::ResultValue<uint32_t> first_image_acquire_result = m_vk_device.acquireNextImageKHR(GetNativeSwapchain(), std::numeric_limits<uint64_t>::max(), {}, first_image_fence.get());
-    META_CHECK_EQUAL_DESCR(first_image_acquire_result.result, vk::Result::eSuccess, "failed to acquire first image of the just created swapchain");
-    InvalidateFrameBufferIndex(first_image_acquire_result.value);
+    uint32_t first_image_index = 0U;
+    try
+    {
+        const vk::ResultValue<uint32_t> first_image_acquire_result = m_vk_device.acquireNextImageKHR(GetNativeSwapchain(), std::numeric_limits<uint64_t>::max(), {}, first_image_fence.get());
+        META_CHECK_EQUAL_DESCR(first_image_acquire_result.result, vk::Result::eSuccess, "failed to acquire first image of the just created swapchain");
+        first_image_index = first_image_acquire_result.value;
+    }
+    catch(const vk::OutOfDateKHRError&)
+    {
+        // Surface properties no longer match the swapchain which has just been created from them, which
+        // happens for example when the device is rotated again while the view is being resized, so that
+        // the resize of the application view is requested the same way as it is done for the same error
+        // in GetNextFrameBufferIndex() and in Present() instead of failing the swapchain initialization.
+        throw Methane::Platform::AppViewResizeRequiredError();
+    }
+    InvalidateFrameBufferIndex(first_image_index);
 
     const vk::Result wait_first_image_result = m_vk_device.waitForFences(first_image_fence.get(), true, std::numeric_limits<uint64_t>::max());
     META_CHECK_EQUAL_DESCR(wait_first_image_result, vk::Result::eSuccess, "failed to wait for acquiring first image of the just created swapchain");

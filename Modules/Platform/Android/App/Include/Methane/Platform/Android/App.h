@@ -101,6 +101,10 @@ private:
     bool                 m_is_window_resize_required   = false;
     uint32_t             m_window_resize_attempts_left = 0U;
 
+    // A view resize which has failed with an error other than AppViewResizeRequiredError leaves the
+    // render context partially resized, so that rendering and resizing are stopped until the exit
+    bool                 m_has_resize_failed           = false;
+
     static App*         s_instance_ptr;    // NOSONAR - static instance is required by the Native Activity callbacks
     static android_app* s_native_app_ptr;  // NOSONAR - static instance is required by the application entry point
 };

@@ -281,12 +281,12 @@ void App::Close()
 bool App::IsReadyToRender() const noexcept
 {
     return m_is_app_initialized && m_is_window_active && !m_is_paused && m_has_focus &&
-           !IsMinimized() && !IsViewResizeRequired();
+           !m_has_resize_failed && !IsMinimized() && !IsViewResizeRequired();
 }
 
 bool App::IsViewResizeRequired() const noexcept
 {
-    return m_is_window_resize_required || IsResizeRequiredToRender();
+    return !m_has_resize_failed && (m_is_window_resize_required || IsResizeRequiredToRender());
 }
 
 bool App::IsWindowResizeRequired() const noexcept
@@ -499,6 +499,15 @@ void App::ResizeView(const Data::FrameSize& frame_size)
         // resized, which happens for example during the device rotation, so that the resize is
         // re-applied by the event processing loop in Run() with the size the window has settled on
         m_is_window_resize_required = true;
+    }
+    catch(...)
+    {
+        // Any other error leaves the render context resized only partially, so that rendering and any
+        // further resizing are stopped for good. The error itself is reported by the caller, which asks
+        // the activity to finish, but the event processing loop in Run() keeps going until the system
+        // destroys the activity, and it must not render with the render context left in that state.
+        m_has_resize_failed = true;
+        throw;
     }
 }
 

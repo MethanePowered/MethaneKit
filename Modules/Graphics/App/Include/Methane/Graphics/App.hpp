@@ -126,13 +126,13 @@ public:
         {
             GetRenderContext().Resize(frame_size);
         }
-        catch(...)
+        catch(const Platform::AppViewResizeRequiredError&)
         {
-            // Frame and depth textures released above are restored before the exception is propagated,
-            // because the application would otherwise keep the released ones and would dereference them
-            // during the next resize or render. Vulkan RHI throws Platform::AppViewResizeRequiredError
-            // from here when the swapchain went out of date while it was being re-created, in which case
-            // the platform application re-applies the view size and these textures are released again.
+            // This is the only error after which the platform application re-applies the view size, so
+            // that the frame and depth textures released above are restored before it is propagated:
+            // the re-applied resize would otherwise dereference the released ones. Vulkan RHI reports it
+            // once the swapchain has been re-created, which is why the frame buffers it is restored from
+            // are available here, unlike after an error which has left the render context without them.
             RestoreFrameAndDepthTextures(frame_restore_infos, depth_restore_info_opt, frame_size);
             throw;
         }
