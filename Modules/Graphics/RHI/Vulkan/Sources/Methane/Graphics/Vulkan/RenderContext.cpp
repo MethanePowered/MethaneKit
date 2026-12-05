@@ -197,6 +197,30 @@ void RenderContext::Resize(const FrameSize& frame_size)
 
     try
     {
+#ifdef __ANDROID__
+        // NOTE: Android samples the geometry and the display transform of the native window when the window
+        //       surface is created and keeps reporting them as the capabilities of that surface, so that the
+        //       surface of a rotated display keeps reporting the extent and the transform the window had
+        //       before the rotation, while the application view is already resized to the new ones. The
+        //       swapchain created from those stale capabilities would get the images of the previous
+        //       orientation, which the frame buffer textures and the render passes of the new frame size
+        //       would then be created for, breaking the requirement for a frame buffer to be no larger than
+        //       its attachments (VUID-VkFramebufferCreateInfo-pAttachments-00882) and hanging the GPU.
+        //       The surface is re-created for the very same window to sample them anew. This is done on
+        //       Android only, where the window surface is the only one sampling its window once: the
+        //       capabilities of a desktop window surface follow the geometry of its window.
+        if (IsNativeSurfaceExtentOutdated(frame_size))
+        {
+            ResetNativeSurface();
+
+            // The window geometry can still be in flux, for example when the display is rotated again while
+            // the previous rotation is being applied, so that rendering is stopped until the application view
+            // is resized once more instead of creating a swapchain which does not match the render context.
+            if (IsNativeSurfaceExtentOutdated(frame_size))
+                throw Methane::Platform::AppViewResizeRequiredError();
+        }
+#endif
+
         InitializeNativeSwapchain();
     }
     catch(const vk::SurfaceLostKHRError&)
@@ -465,6 +489,24 @@ vk::Extent2D RenderContext::ChooseSwapExtent(const vk::SurfaceCapabilitiesKHR& s
         std::clamp(frame_size.GetHeight(), min_extent.height, std::max(min_extent.height, max_extent.height))
     );
 }
+
+#ifdef __ANDROID__
+
+bool RenderContext::IsNativeSurfaceExtentOutdated(const FrameSize& frame_size) const
+{
+    META_FUNCTION_TASK();
+    const vk::SurfaceCapabilitiesKHR surface_caps = GetVulkanDevice().GetNativePhysicalDevice().getSurfaceCapabilitiesKHR(GetNativeSurface());
+
+    // The extent of a surface which leaves the choice of the swapchain size to the application can not be
+    // outdated: ChooseSwapExtent() takes the frame size of the render context itself for such a surface.
+    if (surface_caps.currentExtent.width == std::numeric_limits<uint32_t>::max())
+        return false;
+
+    return surface_caps.currentExtent.width  != frame_size.GetWidth() ||
+           surface_caps.currentExtent.height != frame_size.GetHeight();
+}
+
+#endif // __ANDROID__
 
 vk::SurfaceTransformFlagBitsKHR RenderContext::ChooseSwapPreTransform(const vk::SurfaceCapabilitiesKHR& surface_caps)
 {

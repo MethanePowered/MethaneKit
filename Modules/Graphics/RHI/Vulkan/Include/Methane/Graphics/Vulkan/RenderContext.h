@@ -115,6 +115,12 @@ private:
     vk::PresentModeKHR ChooseSwapPresentMode(const std::vector<vk::PresentModeKHR>& available_present_modes) const;
     vk::Extent2D ChooseSwapExtent(const vk::SurfaceCapabilitiesKHR& surface_caps) const;
 
+#ifdef __ANDROID__
+    // True when the window surface reports an extent of its own which does not match the given frame size,
+    // so that a swapchain created from that surface would not match the frame size of the render context.
+    [[nodiscard]] bool IsNativeSurfaceExtentOutdated(const FrameSize& frame_size) const;
+#endif
+
     // Creates a swap-chain for the window surface of this context.
     // Present mode is chosen by the context V-Sync setting, unless it is explicitly forced with the argument.
     [[nodiscard]] NativeSwapchain CreateNativeSwapchain(Opt<vk::PresentModeKHR> forced_present_mode_opt = {}) const;

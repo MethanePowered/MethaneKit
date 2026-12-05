@@ -41,7 +41,7 @@ be re-created for the new window after resume — see
 [Vulkan/Android/PlatformExt.cpp](../../Graphics/RHI/Vulkan/Sources/Methane/Graphics/Vulkan/Android/PlatformExt.cpp),
 which creates the surface with the `VK_KHR_android_surface` extension.
 
-Two properties of that surface differ from the desktop platforms and are handled in
+Three properties of that surface differ from the desktop platforms and are handled in
 [Vulkan/RenderContext.cpp](../../Graphics/RHI/Vulkan/Sources/Methane/Graphics/Vulkan/RenderContext.cpp):
 
 - **Surface format**: the Vulkan implementation of Android enumerates the formats of a window surface
@@ -52,6 +52,18 @@ Two properties of that surface differ from the desktop platforms and are handled
   application has rotated the rendered content itself. Methane renders in the coordinates of the
   application view, so the swap-chain is created with the identity transform whenever the surface
   supports it and the presentation engine performs the rotation.
+- **Surface capabilities are sampled once**: Android reads the geometry and the display transform of
+  the native window when the window surface is created and keeps reporting them as the capabilities
+  of that surface. After the display is rotated, the application view is resized to the new size
+  while the existing surface still reports the extent and the transform of the previous orientation,
+  so a swap-chain created from it would get images of that orientation, which the frame buffer
+  textures and the render passes of the new frame size would then be created for. That breaks the
+  requirement for a frame buffer to be no larger than its attachments
+  (`VUID-VkFramebufferCreateInfo-pAttachments-00882`) and hangs the GPU — the Android emulator aborts
+  with `Encountered device lost`. `RenderContext::Resize()` therefore re-creates the surface for the
+  very same window whenever its extent does not match the size the view is being resized to, which
+  samples the window anew and is a no-op on the platforms reporting the geometry of a window as the
+  capabilities of its surface change.
 
 ## App implementation details
 
