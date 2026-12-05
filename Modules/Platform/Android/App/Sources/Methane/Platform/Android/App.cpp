@@ -68,7 +68,7 @@ namespace pin = Methane::Platform::Input;
 static constexpr int32_t g_default_display_density = ACONFIGURATION_DENSITY_DEFAULT; // 160 dpi
 
 // Number of attempts to re-apply the application view size which is required to continue rendering,
-// counted from the last window event, see App::IsWindowResizeRequired() for the details
+// counted per streak of failing resizes, see App::IsWindowResizeRequired() for the details
 static constexpr uint32_t g_max_window_resize_attempts = 3U;
 
 App* App::s_instance_ptr = nullptr;
@@ -195,7 +195,13 @@ int App::Run(const RunArgs& args)
         if (IsResizing())
             EndResizing();
 
-        UpdateAndRenderWithErrorHandling();
+        if (UpdateAndRenderWithErrorHandling() && !IsResizeRequiredToRender())
+        {
+            // Attempts to re-apply the view size are counted per streak of failing resizes, so that
+            // the budget is restored as soon as a frame is rendered with no resize required and is
+            // exhausted only by the resizes which keep failing one right after another
+            m_window_resize_attempts_left = g_max_window_resize_attempts;
+        }
     }
 
     return 0;
@@ -271,13 +277,17 @@ void App::Close()
 bool App::IsReadyToRender() const noexcept
 {
     return m_is_app_initialized && m_is_window_active && !m_is_paused && m_has_focus &&
-           !m_is_window_resize_required && !IsMinimized() && !IsResizeRequiredToRender();
+           !IsMinimized() && !IsViewResizeRequired();
+}
+
+bool App::IsViewResizeRequired() const noexcept
+{
+    return m_is_window_resize_required || IsResizeRequiredToRender();
 }
 
 bool App::IsWindowResizeRequired() const noexcept
 {
-    return (m_is_window_resize_required || IsResizeRequiredToRender()) &&
-           m_window_resize_attempts_left > 0U;
+    return IsViewResizeRequired() && m_window_resize_attempts_left > 0U;
 }
 
 int App::GetPollTimeoutMs() const
@@ -463,6 +473,17 @@ void App::ResizeWindow()
 void App::ResizeView(const Data::FrameSize& frame_size)
 {
     META_FUNCTION_TASK();
+
+    // A resize which has failed has already stored its frame size in the base application, so that
+    // repeating it with the same size would be skipped as a no-op and would only clear the flag
+    // blocking the rendering, leaving the render context with the swapchain it reported out of date.
+    // The stored frame size is discarded here, so that re-applying the view size always re-creates
+    // the swapchain from the current surface properties, also when the window size has not changed.
+    if (IsViewResizeRequired())
+    {
+        DiscardFrameSize();
+    }
+
     try
     {
         Resize(frame_size, false);
@@ -470,9 +491,9 @@ void App::ResizeView(const Data::FrameSize& frame_size)
     }
     catch(const AppViewResizeRequiredError&)
     {
-        // The native window was resized again while the application view was being resized,
-        // which happens for example during the device rotation, so that the resize is re-applied
-        // by the event processing loop in Run() with the size the window has settled on
+        // The swapchain of the render context went out of date while the application view was being
+        // resized, which happens for example during the device rotation, so that the resize is
+        // re-applied by the event processing loop in Run() with the size the window has settled on
         m_is_window_resize_required = true;
     }
 }

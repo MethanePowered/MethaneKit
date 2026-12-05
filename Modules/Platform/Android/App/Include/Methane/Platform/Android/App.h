@@ -82,6 +82,7 @@ private:
     void UpdateTouchMouseButton(uint32_t touches_count, Input::Mouse::ButtonState button_state);
 
     [[nodiscard]] bool IsReadyToRender() const noexcept;
+    [[nodiscard]] bool IsViewResizeRequired() const noexcept;
     [[nodiscard]] bool IsWindowResizeRequired() const noexcept;
     [[nodiscard]] int  GetPollTimeoutMs() const;
 
