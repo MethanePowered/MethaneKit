@@ -38,7 +38,15 @@ void SetThreadName(std::string_view name)
     //       always copied to a zero-initialized buffer of that size before it is set.
     constexpr size_t max_thread_name_size = 16U;
     std::array<char, max_thread_name_size> thread_name{ };
-    std::memcpy(thread_name.data(), name.data(), std::min(name.length(), max_thread_name_size - 1U));
+
+    // NOTE: the copy is skipped for an empty name, because the data pointer of a default constructed
+    //       std::string_view is null, which memcpy does not accept even with a zero size
+    if (const size_t name_length = std::min(name.length(), max_thread_name_size - 1U);
+        name_length)
+    {
+        std::memcpy(thread_name.data(), name.data(), name_length);
+    }
+
     pthread_setname_np(pthread_self(), thread_name.data());
 }
 
