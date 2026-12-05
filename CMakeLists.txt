@@ -6,6 +6,10 @@ set(METHANE_VERSION_MINOR 8 CACHE STRING "Methane minor version")
 set(METHANE_VERSION_PATCH 2 CACHE STRING "Methane patch version")
 set(METHANE_VERSION_BUILD 0 CACHE STRING "Methane build version")
 
+# Minimum Android API level supported by Methane Kit:
+# Vulkan 1.1 instance, which is created by the Vulkan RHI implementation, is available since Android 9 (API 28)
+set(METHANE_ANDROID_MIN_API_LEVEL 28)
+
 # Define CMake languages list
 list(APPEND METHANE_LANGUAGES CXX C)
 if(APPLE)
@@ -41,6 +45,12 @@ if(APPLE)
         # Disable tests build on Apple mobile systems, because they do not support running unbundled executables
         set(DEFAULT_TESTS_BUILD_ENABLED OFF)
     endif()
+endif()
+
+if(ANDROID)
+    # Disable tests build on Android, because cross-compiled test executables can not be run on the build host,
+    # which is required by catch_discover_tests to register Catch2 test cases in CTest
+    set(DEFAULT_TESTS_BUILD_ENABLED OFF)
 endif()
 
 if (CMAKE_BUILD_TYPE EQUAL "Release" OR
@@ -99,6 +109,11 @@ if(CMAKE_VERSION VERSION_EQUAL "3.28.2" AND CMAKE_GENERATOR STREQUAL "Unix Makef
     message(WARNING "METHANE precompiled headers are forcibly disabled because of a bug"
                     "in CMake version ${CMAKE_VERSION} with '${CMAKE_GENERATOR}' generator.")
     set(METHANE_PRECOMPILED_HEADERS_ENABLED OFF CACHE BOOL "" FORCE)
+endif()
+
+if(ANDROID AND NOT METHANE_GFX_VULKAN_ENABLED)
+    message(STATUS "METHANE Vulkan graphics API is forcibly enabled, because it is the only one supported on Android")
+    set(METHANE_GFX_VULKAN_ENABLED ON CACHE BOOL "" FORCE)
 endif()
 
 if(METHANE_METAL_SHADER_CONVERTER_ENABLED AND NOT METHANE_METAL_ARGUMENT_BUFFERS_ENABLED)

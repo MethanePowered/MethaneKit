@@ -33,7 +33,9 @@ AppOptions::Mask AppOptions::GetDefaultWithColorOnly() noexcept
 {
     AppOptions::Mask options;
     options |= AppOptions::Bit::ClearColor;
-#ifdef APPLE_IOS
+#if defined(APPLE_IOS) || defined(__ANDROID__)
+    // Mobile platform applications always occupy the whole screen and have no window title,
+    // so that the HUD is displayed in the user interface instead of the window title
     options |= AppOptions::Bit::FullScreen;
     options |= AppOptions::Bit::HudVisible;
 #endif

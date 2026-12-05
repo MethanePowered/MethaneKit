@@ -35,6 +35,11 @@ Methane application environment.
 #include <Methane/Platform/iOS/AppEnvironment.hh>
 #endif
 
+#elif defined __ANDROID__
+
+// NOTE: __ANDROID__ is checked before __linux__, because the Bionic C library of Android defines both
+#include <Methane/Platform/Android/AppEnvironment.h>
+
 #elif defined __linux__
 
 #include <Methane/Platform/Linux/AppEnvironment.h>

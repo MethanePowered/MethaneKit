@@ -82,6 +82,12 @@ elseif(APPLE)
         message(FATAL_ERROR "Methane Kit does not support Apple system: ${CMAKE_SYSTEM_NAME}")
     endif()
 
+elseif(ANDROID)
+
+    # NOTE: Android NDK toolchain also defines UNIX, so this branch has to be checked before the Linux one below.
+    #       Android-specific compile definitions are not needed here, because __ANDROID__ is predefined
+    #       by the NDK Clang compiler and is used in the sources to detect the platform.
+
 else(UNIX)
 
 endif()
@@ -142,11 +148,19 @@ if (MSVC)
 
     endif()
 
-else() # Clang or GCC on Linux/MacOS
+else() # Clang or GCC on Linux/MacOS/Android
+
+    if(ANDROID)
+        # Clang in Android NDK supports only "thin" and "full" link-time optimization modes,
+        # unlike the GCC-compatible "auto" mode used on other Unix platforms
+        set(METHANE_LTO_FLAG "-flto=thin")
+    else()
+        set(METHANE_LTO_FLAG "-flto=auto")
+    endif()
 
     target_compile_options(MethaneBuildOptions INTERFACE
         # -flto - use the link-time optimizer
-        $<$<CONFIG:Release>:-flto=auto>
+        $<$<CONFIG:Release>:${METHANE_LTO_FLAG}>
         # Set maximum warnings level & treat warnings as errors
         -Wall -Wextra -Werror
         # Disable useless Clang and GCC warnings
@@ -155,7 +169,7 @@ else() # Clang or GCC on Linux/MacOS
 
     target_link_options(MethaneBuildOptions INTERFACE
         # -flto - use the link-time optimizer
-        $<$<CONFIG:Release>:-flto=auto>
+        $<$<CONFIG:Release>:${METHANE_LTO_FLAG}>
     )
 
     if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU") # GCC

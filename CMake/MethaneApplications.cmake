@@ -25,6 +25,10 @@ include(MethaneUtils)
 include(MethaneModules)
 include(MethaneResources)
 
+if(ANDROID)
+    include(MethaneAndroidPackaging)
+endif()
+
 function(add_methane_application)
     set(ARGS_OPTIONS )
     set(ARGS_SINGLE_VALUE TARGET INSTALL_DIR NAME DESCRIPTION COPYRIGHT VERSION BUILD_NUMBER)
@@ -148,6 +152,36 @@ function(add_methane_application)
 
         source_group("Resources" FILES ${PLIST_FILE_PATH} ${ICON_FILE_PATH})
 
+    elseif(ANDROID)
+
+        # Android applications are packaged in the APK as a shared library, which is loaded by the
+        # "android.app.NativeActivity" of the Android framework, so that no executable is built here
+        add_library(${APP_TARGET} SHARED
+            ${APP_SOURCES}
+        )
+
+        # Android applications are started by the Android Native App Glue, which calls android_main()
+        # instead of the standard main() entry point function of the C runtime. The cross-platform
+        # entry point function main() defined in the application sources is renamed to MethaneAppMain()
+        # here, and is called from android_main() implemented in the Platform Android App module,
+        # which keeps the application sources free of any Android specific code.
+        target_compile_definitions(${APP_TARGET}
+            PRIVATE
+                main=MethaneAppMain
+        )
+
+        # ANativeActivity_onCreate entry point of the Native Activity is implemented in the Android
+        # Native App Glue static library and is referenced by the Android framework only, so that the
+        # linker has to be told explicitly to keep it in the application shared library
+        target_link_options(${APP_TARGET}
+            PRIVATE
+                -u ANativeActivity_onCreate
+        )
+
+        set(ICONS_DIR ${METHANE_KIT_SOURCE_DIR}/Resources/Icons)
+        file(GLOB ICON_FILES "${ICONS_DIR}/Methane*.png")
+        add_methane_embedded_icons(${APP_TARGET} "${ICONS_DIR}" "${ICON_FILES}")
+
     else() # Linux
 
         add_executable(${APP_TARGET}
@@ -171,7 +205,10 @@ function(add_methane_application)
             $<$<BOOL:${METHANE_TRACY_PROFILING_ENABLED}>:TracyClient>
     )
 
-    if(METHANE_PRECOMPILED_HEADERS_ENABLED)
+    # NOTE: precompiled headers of MethaneKit are not reused by Android applications, because Clang
+    #       rejects a precompiled header built without the "main=MethaneAppMain" definition which is
+    #       added to the application target above
+    if(METHANE_PRECOMPILED_HEADERS_ENABLED AND NOT ANDROID)
         target_precompile_headers(${APP_TARGET} REUSE_FROM MethaneKit)
     endif()
 
@@ -183,6 +220,12 @@ function(add_methane_application)
     if (APPLE)
         install(TARGETS ${APP_TARGET}
             BUNDLE
+                DESTINATION ${APP_INSTALL_DIR}
+                COMPONENT Runtime
+        )
+    elseif(ANDROID)
+        install(TARGETS ${APP_TARGET}
+            LIBRARY
                 DESTINATION ${APP_INSTALL_DIR}
                 COMPONENT Runtime
         )
@@ -203,5 +246,16 @@ function(add_methane_application)
 
     get_target_property(METHANE_PREREQUISITE_MODULES MethaneKit PREREQUISITE_MODULES)
     add_prerequisite_binaries(${APP_TARGET} "${METHANE_PREREQUISITE_MODULES}" ${APP_INSTALL_DIR} FALSE)
+
+    if (ANDROID)
+        # Package the application native library to the signed APK, ready to be installed with "adb install"
+        add_methane_android_package(
+            TARGET       ${APP_TARGET}
+            NAME         "${METHANE_APP_NAME}"
+            INSTALL_DIR  "${APP_INSTALL_DIR}"
+            VERSION      "${METHANE_APP_LONG_VERSION}"
+            BUILD_NUMBER "${APP_BUILD_NUMBER}"
+        )
+    endif()
 
 endfunction()

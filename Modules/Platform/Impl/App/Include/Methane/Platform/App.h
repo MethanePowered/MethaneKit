@@ -36,6 +36,11 @@ application class of the platform the library is built for.
 #include <Methane/Platform/iOS/App.hh>
 #endif
 
+#elif defined __ANDROID__
+
+// NOTE: __ANDROID__ is checked before __linux__, because the Bionic C library of Android defines both
+#include <Methane/Platform/Android/App.h>
+
 #elif defined __linux__
 
 #include <Methane/Platform/Linux/App.h>
@@ -56,6 +61,10 @@ using App = MacOS::App;
 #else
 using App = iOS::App;
 #endif
+
+#elif defined __ANDROID__
+
+using App = Android::App;
 
 #elif defined __linux__
 

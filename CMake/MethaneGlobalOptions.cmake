@@ -93,6 +93,36 @@ elseif(APPLE)
         #   - VK_LAYER_PATH=$HOME/VulkanSDK/1.3.250.1/macOS/share/vulkan/explicit_layer.d
     endif()
 
+elseif(ANDROID)
+
+    # Android applications are rendered with Vulkan only, which is dynamically loaded in runtime,
+    # so that only Vulkan-Headers are required for build and Vulkan SDK is not needed.
+    # Android NDK toolchain also defines UNIX, so this branch has to be checked before the Linux one below.
+    if(NOT ANDROID_PLATFORM_LEVEL)
+        message(FATAL_ERROR "Methane Kit requires Android NDK CMake toolchain file to be used for Android build, "
+                            "set it with -DCMAKE_TOOLCHAIN_FILE=$ENV{ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake")
+    endif()
+
+    if(ANDROID_PLATFORM_LEVEL LESS METHANE_ANDROID_MIN_API_LEVEL)
+        message(FATAL_ERROR "Methane Kit requires Android API level ${METHANE_ANDROID_MIN_API_LEVEL} or higher "
+                            "(Vulkan 1.1 is not available below it), but ${ANDROID_PLATFORM_LEVEL} was requested "
+                            "with -DANDROID_PLATFORM=android-${ANDROID_PLATFORM_LEVEL}")
+    endif()
+
+    # Native Activity application is loaded as a shared library, so that position independent code
+    # is required in all static libraries which are linked to the application shared library
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+    if(ANDROID_STL AND NOT ANDROID_STL STREQUAL "c++_static" AND NOT ANDROID_STL STREQUAL "none")
+        message(WARNING "METHANE Android application is packaged as a single shared library, so that the static "
+                        "C++ runtime is recommended with -DANDROID_STL=c++_static. The '${ANDROID_STL}' runtime "
+                        "requires its own shared library to be added to the APK package manually.")
+    endif()
+
+    message(STATUS "METHANE Android API level........................ ${ANDROID_PLATFORM_LEVEL}")
+    message(STATUS "METHANE Android ABI.............................. ${ANDROID_ABI}")
+    message(STATUS "METHANE Android NDK.............................. ${CMAKE_ANDROID_NDK}")
+
 else(UNIX)
 
     set(LINUX 1)

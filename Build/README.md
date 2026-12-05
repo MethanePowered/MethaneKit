@@ -9,6 +9,7 @@
   - [Linux Build with Unix Makefiles](#linux-build-with-unix-makefiles)
   - [MacOS Build with XCode](#macos-build-with-xcode)
   - [iOS and tvOS Build with XCode](#ios-and-tvos-build-with-xcode)
+  - [Android Build with Android NDK](#android-build-with-android-ndk)
 - [CMake Generator](#cmake-generator)
   - [CMake Options](#cmake-options)
   - [CMake Presets](#cMake-presets)
@@ -41,6 +42,17 @@
   - All MacOS prerequisites from above
   - iOS or tvOS simulator for running app in virtual environment
   - iOS or tvOS device with Apple Development Certificate (can be created with Apple ID from Xcode)
+- **Android** (cross-compiled from Windows, Linux or MacOS build host)
+  - [Android NDK](https://developer.android.com/ndk/downloads) r26 or later, with the `ANDROID_NDK_ROOT`
+    environment variable set to its installation path
+  - Android SDK with `build-tools` and `platforms` packages, which are required to package APK.
+    It is located with the `ANDROID_SDK_ROOT` or `ANDROID_HOME` environment variable,
+    or is derived from the NDK path when the NDK is installed inside the SDK:
+  ```console
+  sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+  ```
+  - Java Runtime, which is required by the `apksigner` tool from the Android SDK build tools
+  - Android 9 (API level 28) or later device or emulator with Vulkan 1.1 support
   
 ## Fetch Sources
 
@@ -185,6 +197,62 @@ Auxiliary build script [Build/Unix/Build.sh](/Build/Unix/Build.sh) can make it m
 
 Please open generated Xcode workspace, select application schema and run it on iOS / tvOS device or simulator from the Xcode IDE.
 
+### Android Build with Android NDK
+
+Android applications are built with the CMake toolchain file shipped with the
+[Android NDK](https://developer.android.com/ndk/downloads) and are run by the
+[Android Native Activity](https://developer.android.com/ndk/reference/group/native-activity)
+using the [Android Native App Glue](https://developer.android.com/ndk/samples/sample_na),
+so that neither Java code nor a Gradle project is required.
+Every tutorial application is built as a native shared library `lib<AppName>.so`, which is packaged
+to `<AppName>.apk` with the Android SDK command line tools `aapt2`, `zipalign` and `apksigner`.
+
+Start Terminal, go to `MethaneKit` root directory and build with the CMake command line:
+
+```console
+OUTPUT_DIR=Build/Output/Android
+cmake -S . -B $OUTPUT_DIR/Build -G Ninja \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_ROOT/build/cmake/android.toolchain.cmake" \
+      -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-28 -DANDROID_STL=c++_static \
+      -DCMAKE_INSTALL_PREFIX="$(pwd)/$OUTPUT_DIR/Install"
+cmake --build $OUTPUT_DIR/Build --target install --parallel 8
+```
+
+Please pay attention to correctly setting the following options:
+- `CMAKE_TOOLCHAIN_FILE` should be set to the `build/cmake/android.toolchain.cmake` file of the Android NDK
+- `ANDROID_ABI` defines the target ABI: `arm64-v8a` (devices), `armeabi-v7a`, `x86_64` (emulator) or `x86`
+- `ANDROID_PLATFORM` defines the minimum Android API level, which can not be lower than `android-28`,
+  because [Methane Graphics RHI](/Modules/Graphics/RHI) creates a Vulkan 1.1 instance, which is
+  available since Android 9 (API level 28)
+- `ANDROID_STL` should be set to `c++_static`, because the application is packaged as a single shared
+  library and the shared C++ runtime library would have to be added to the APK package manually
+- `METHANE_GFX_VULKAN_ENABLED` is forcibly enabled, because **Vulkan** is the only graphics API
+  supported on Android
+- `METHANE_TESTS_BUILD_ENABLED` is disabled by default, because cross-compiled test executables can
+  not be run on the build host, which is required to register Catch2 test cases in CTest
+
+Auxiliary build script [Build/Android/Build.sh](/Build/Android/Build.sh) can make it more simple for you,
+including installation of the built APK packages to the connected device:
+
+```console
+./Build/Android/Build.sh [--abi arm64-v8a] [--api-level 28] [--target-sdk 34] [--debug] [--no-apk] [--install]
+```
+
+Built APK packages can be installed and run on a device or emulator with the Android SDK platform tools:
+
+```console
+adb install -r Build/Output/Android/Build/Apps/01-HelloTriangle/MethaneHelloTriangle.apk
+adb shell am start -n com.methanepowered.methanehellotriangle/android.app.NativeActivity
+adb logcat -s MethaneHelloTriangle
+```
+
+Note that Methane Kit applications have no window title and no message dialogs on Android, so that
+the heads-up display is shown in the application user interface and all messages, including errors,
+are written to the Android log, which can be read with `adb logcat` as shown above.
+Multiple touches are translated to mouse buttons the same way as it is done on iOS:
+one touch acts as the left mouse button, two touches as the right one and three touches as the middle one.
+
 ## CMake Generator
 
 ### CMake Options
@@ -221,6 +289,21 @@ cmake -G [Generator] ... -D[BUILD_OPTION_NAME]:BOOL=[ON|OFF]
 | <sub>METHANE_METAL_FRAMES_SYNC_WITH_DISPATCH_SEMAPHORE</sub> | <sub><em>OFF</em></sub>           | <sub><em>OFF</em></sub>           | <sub><em>OFF</em></sub>          | <sub>Enable Metal frame synchronization with dispatch semaphore instead of fence</sub>       |
 | <sub>METHANE_METAL_SHADER_CONVERTER_ENABLED</sub>            | <sub><em>OFF</em></sub>           | <sub><em>OFF</em></sub>           | <sub><em>OFF</em></sub>          | <sub>Enable Metal Shader Converter instead of SPIRV-Cross (Experimental)</sub>               |
 | <sub>METHANE_METAL_ARGUMENT_BUFFERS_ENABLED</sub>            | <sub><em>ON</em></sub>            | <sub><em>ON</em></sub>            | <sub><em>ON</em></sub>           | <sub>Enable Metal Argument Buffers for shader bindings with SPIRV-Cross (Experimental)</sub> |
+| <sub>METHANE_ANDROID_APK_ENABLED</sub>                       | <sub><b>ON</b></sub>              | <sub><b>ON</b></sub>              | <sub><b>ON</b></sub>             | <sub>Enable Android APK packaging with the Android SDK build tools</sub>                     |
+
+Android APK packaging is additionally configured with the following string options:
+
+| Build Option Name                              | Default Value                          | Description                                                                                                               |
+|------------------------------------------------|----------------------------------------|---------------------------------------------------------------------------------------------------------------------------|
+| <sub>METHANE_ANDROID_TARGET_SDK_VERSION</sub>  | <sub>34</sub>                          | <sub>Android target SDK version written to the application manifest</sub>                                                  |
+| <sub>METHANE_ANDROID_PACKAGE_PREFIX</sub>      | <sub>com.methanepowered</sub>          | <sub>Prefix of the Android application package identifier</sub>                                                            |
+| <sub>METHANE_ANDROID_KEYSTORE</sub>            | <sub>`~/.android/debug.keystore`</sub> | <sub>Key store used to sign APK packages; a debug key store is generated in the build directory when it does not exist</sub> |
+| <sub>METHANE_ANDROID_KEYSTORE_PASS</sub>       | <sub>android</sub>                     | <sub>Password of the key store used to sign APK packages</sub>                                                              |
+| <sub>METHANE_ANDROID_KEY_ALIAS</sub>           | <sub>androiddebugkey</sub>             | <sub>Alias of the key used to sign APK packages</sub>                                                                      |
+| <sub>METHANE_ANDROID_KEY_PASS</sub>            | <sub>android</sub>                     | <sub>Password of the key used to sign APK packages</sub>                                                                   |
+
+APK packaging is skipped with a warning when the Android SDK build tools are not found,
+in which case only the application native libraries are built.
 
 ### CMake Presets
 
@@ -232,7 +315,7 @@ cmake --build --preset [BuildPresetName] --target install
 
 Configure preset names `[ConfigPresetName]` can be listed with `cmake --list-presets` and are constructed according to the next schema using compatible kets according to preset matrix:
 ```console
-[ConfigPresetName] = [VS2022|VS2026|Xcode|Make|Ninja]-[Win64|Win32|Win|Lin|Mac|iOS|tvOS]-[Sim]-[DX|VK|MTL]-[Default|Profile|Scan]
+[ConfigPresetName] = [VS2022|VS2026|Xcode|Make|Ninja]-[Win64|Win32|Win|Lin|Mac|iOS|tvOS|And|And32]-[Sim]-[DX|VK|MTL]-[Default|Profile|Scan]
 ```
 
 | Presets Matrix | VS2022|VS2026 | Xcode     | Make      | Ninja   |   
@@ -244,6 +327,17 @@ Configure preset names `[ConfigPresetName]` can be listed with `cmake --list-pre
 | Mac            | -             | MTL       | -         | MTL     |
 | iOS [-Sim]     | -             | MTL       | -         | -       |
 | tvOS [-Sim]    | -             | MTL       | -         | -       |
+| And [-Sim]     | -             | -         | -         | VK      |
+| And32          | -             | -         | -         | VK      |
+
+Android presets require the `ANDROID_NDK_ROOT` environment variable to be set to the Android NDK
+installation path and build for the `arm64-v8a` (`And`), `armeabi-v7a` (`And32`) and
+`x86_64` emulator (`And-Sim`) ABIs:
+
+```console
+cmake --preset Ninja-And-VK-Default
+cmake --build --preset Ninja-And-VK-Release
+```
 
 Build preset names `[BuildPresetName]` can be listed with `cmake --list-presets build` and are constructed according to the same schema, but `Default` suffix should be replaced with `Debug` or `Release` configuration name. Only compatible configure and build presets can be used together either with the same name, or with `Debug` or `Release` instead of `Default`. `Ninja` presets should be used from 
 "x64/x86 Native Tools Command Prompt for VS2026" command line environment on Windows or directly from Visual Studio.

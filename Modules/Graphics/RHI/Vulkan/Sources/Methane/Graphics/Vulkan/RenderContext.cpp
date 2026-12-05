@@ -337,6 +337,12 @@ uint32_t RenderContext::GetNextFrameBufferIndex()
             retry_acquire = true;
             break;
 
+        case eErrorOutOfDateKHR:
+            // Swapchain no longer matches the surface properties, which happens for example after the
+            // device rotation on Android: rendering is stopped until the application view is resized,
+            // the same way as it is done for the vk::OutOfDateKHRError thrown from Present() below.
+            throw Methane::Platform::AppViewResizeRequiredError();
+
         case eTimeout:
         case eNotReady:
             // No presentable image became available in time. Vulkan guarantees that the semaphore is left
