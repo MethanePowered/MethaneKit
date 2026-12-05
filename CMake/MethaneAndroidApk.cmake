@@ -36,10 +36,12 @@ Input variables:
     NATIVE_LIB_PATH - path of the application native library to add to the package
     ANDROID_ABI     - Android ABI name used as a name of the library directory in the package
     JAR_TOOL        - path of the "jar" tool of the Java Development Kit used to zip the package
+    STRIP_TOOL      - path of the "llvm-strip" tool of the Android NDK used to remove the debug
+                      information from the copy of the native library inside the package
 
 *****************************************************************************]]
 
-foreach(ARG_NAME APK_BASE_PATH APK_OUT_PATH APK_STAGE_DIR NATIVE_LIB_PATH ANDROID_ABI JAR_TOOL)
+foreach(ARG_NAME APK_BASE_PATH APK_OUT_PATH APK_STAGE_DIR NATIVE_LIB_PATH ANDROID_ABI JAR_TOOL STRIP_TOOL)
     if (NOT DEFINED ${ARG_NAME})
         message(FATAL_ERROR "MethaneAndroidApk.cmake requires ${ARG_NAME} variable to be defined with -D${ARG_NAME}=<value>")
     endif()
@@ -61,6 +63,23 @@ file(ARCHIVE_EXTRACT INPUT "${APK_BASE_PATH}" DESTINATION "${APK_STAGE_DIR}")
 # Add the application native library, which is loaded by the Native Activity in runtime
 file(MAKE_DIRECTORY "${APK_STAGE_DIR}/lib/${ANDROID_ABI}")
 file(COPY "${NATIVE_LIB_PATH}" DESTINATION "${APK_STAGE_DIR}/lib/${ANDROID_ABI}")
+
+# Remove the debug information from the library copy inside the package, the same way as the Android
+# Gradle plugin does it. The NDK toolchain compiles with "-g" in every configuration, so that the
+# debug information takes the most of the package otherwise. Only the DWARF sections are removed,
+# which keeps the symbol table used to name the functions in the native stack traces of the device,
+# while the debugger of the build host reads the debug information from the unstripped library.
+get_filename_component(NATIVE_LIB_NAME "${NATIVE_LIB_PATH}" NAME)
+set(APK_NATIVE_LIB_PATH "${APK_STAGE_DIR}/lib/${ANDROID_ABI}/${NATIVE_LIB_NAME}")
+execute_process(
+    COMMAND "${STRIP_TOOL}" --strip-debug "${APK_NATIVE_LIB_PATH}"
+    RESULT_VARIABLE APK_STRIP_RESULT
+    ERROR_VARIABLE  APK_STRIP_ERROR
+)
+
+if (NOT APK_STRIP_RESULT EQUAL 0)
+    message(FATAL_ERROR "Failed to strip the debug information from '${APK_NATIVE_LIB_PATH}' with '${STRIP_TOOL}': ${APK_STRIP_ERROR}")
+endif()
 
 # Collect top level entries of the package, which are added to the zip relative
 # to the staging directory selected with the "-C" option of the "jar" tool below

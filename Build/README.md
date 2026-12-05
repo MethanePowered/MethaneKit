@@ -224,7 +224,10 @@ cmake --build $OUTPUT_DIR/Build --target install --parallel 8
 
 Please pay attention to correctly setting the following options:
 - `CMAKE_TOOLCHAIN_FILE` should be set to the `build/cmake/android.toolchain.cmake` file of the Android NDK
-- `ANDROID_ABI` defines the target ABI: `arm64-v8a` (devices), `armeabi-v7a`, `x86_64` (emulator) or `x86`
+- `ANDROID_ABI` defines the target ABI: `arm64-v8a` (devices) or `x86_64` (emulator). The 32-bit ABIs
+  `armeabi-v7a` and `x86` are not supported, because [HLSL++](https://github.com/redorav/hlslpp) does
+  not implement double precision vectors for them, while Methane graphics types, such as `Viewport`,
+  are based on those vectors
 - `ANDROID_PLATFORM` defines the minimum Android API level, which can not be lower than `android-28`,
   because [Methane Graphics RHI](/Modules/Graphics/RHI) creates a Vulkan 1.1 instance, which is
   available since Android 9 (API level 28)
@@ -323,7 +326,7 @@ cmake --build --preset [BuildPresetName] --target install
 
 Configure preset names `[ConfigPresetName]` can be listed with `cmake --list-presets` and are constructed according to the next schema using compatible kets according to preset matrix:
 ```console
-[ConfigPresetName] = [VS2022|VS2026|Xcode|Make|Ninja]-[Win64|Win32|Win|Lin|Mac|iOS|tvOS|And|And32]-[Sim]-[DX|VK|MTL]-[Default|Profile|Scan]
+[ConfigPresetName] = [VS2022|VS2026|Xcode|Make|Ninja]-[Win64|Win32|Win|Lin|Mac|iOS|tvOS|And]-[Sim]-[DX|VK|MTL]-[Default|Profile|Scan]
 ```
 
 | Presets Matrix | VS2022|VS2026 | Xcode     | Make      | Ninja   |   
@@ -336,11 +339,9 @@ Configure preset names `[ConfigPresetName]` can be listed with `cmake --list-pre
 | iOS [-Sim]     | -             | MTL       | -         | -       |
 | tvOS [-Sim]    | -             | MTL       | -         | -       |
 | And [-Sim]     | -             | -         | -         | VK      |
-| And32          | -             | -         | -         | VK      |
 
 Android presets require the `ANDROID_NDK_ROOT` environment variable to be set to the Android NDK
-installation path and build for the `arm64-v8a` (`And`), `armeabi-v7a` (`And32`) and
-`x86_64` emulator (`And-Sim`) ABIs:
+installation path and build for the `arm64-v8a` (`And`) and `x86_64` emulator (`And-Sim`) ABIs:
 
 ```console
 cmake --preset Ninja-And-VK-Default

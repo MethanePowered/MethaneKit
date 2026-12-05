@@ -88,6 +88,16 @@ elseif(ANDROID)
     #       Android-specific compile definitions are not needed here, because __ANDROID__ is predefined
     #       by the NDK Clang compiler and is used in the sources to detect the platform.
 
+    target_compile_options(MethaneBuildOptions INTERFACE
+        # -pthread - enable POSIX thread support for every target, so that the precompiled headers are
+        # compiled with the same thread support as the sources using them. Clang records it in the PCH
+        # and rejects a PCH built without it, unlike GCC on Linux and Clang on Apple platforms, where
+        # it is enabled by default. The targets which link TaskFlow get this flag from Threads::Threads,
+        # which the MethaneCommonPrecompiledHeaders target does not link, while its consumers do.
+        # The thread functions themselves are a part of Bionic libc, so that nothing is linked for it.
+        -pthread
+    )
+
 else(UNIX)
 
 endif()

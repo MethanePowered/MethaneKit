@@ -310,6 +310,7 @@ function(add_methane_android_package)
                 "-DNATIVE_LIB_PATH=$<TARGET_FILE:${APK_TARGET}>"
                 "-DANDROID_ABI=${ANDROID_ABI}"
                 "-DJAR_TOOL=${METHANE_JAR}"
+                "-DSTRIP_TOOL=${CMAKE_STRIP}"
                 -P "${METHANE_KIT_SOURCE_DIR}/CMake/MethaneAndroidApk.cmake"
         # 3. Align the package entries, which is required before signing
         COMMAND "${METHANE_ZIPALIGN}" -f 4 "${APK_UNALIGNED_PATH}" "${APK_ALIGNED_PATH}"

@@ -789,20 +789,6 @@
             }
         },
         {
-            "name": "Ninja-And32-VK-Default",
-            "displayName": "Default - Ninja Multi-Config - Android armeabi-v7a (Vulkan)",
-            "description": "Default configuration using Ninja Multi-Config generator for Android armeabi-v7a (Vulkan)",
-            "inherits": [
-                "Ninja-And-Default"
-            ],
-            "cacheVariables": {
-                "ANDROID_ABI": {
-                    "type": "STRING",
-                    "value": "armeabi-v7a"
-                }
-            }
-        },
-        {
             "name": "Ninja-And-Sim-VK-Default",
             "displayName": "Default - Ninja Multi-Config - Android x86_64 Emulator (Vulkan)",
             "description": "Default configuration using Ninja Multi-Config generator for Android x86_64 emulator (Vulkan)",
@@ -1412,22 +1398,6 @@
             "description": "Release build with Ninja Multi-Config for Android arm64-v8a (Vulkan)",
             "inherits": [ "Android-Build" ],
             "configurePreset": "Ninja-And-VK-Default",
-            "configuration": "Release"
-        },
-        {
-            "name": "Ninja-And32-VK-Debug",
-            "displayName": "Debug - Ninja Multi-Config - Android armeabi-v7a (Vulkan)",
-            "description": "Debug build with Ninja Multi-Config for Android armeabi-v7a (Vulkan)",
-            "inherits": [ "Android-Build" ],
-            "configurePreset": "Ninja-And32-VK-Default",
-            "configuration": "Debug"
-        },
-        {
-            "name": "Ninja-And32-VK-Release",
-            "displayName": "Release - Ninja Multi-Config - Android armeabi-v7a (Vulkan)",
-            "description": "Release build with Ninja Multi-Config for Android armeabi-v7a (Vulkan)",
-            "inherits": [ "Android-Build" ],
-            "configurePreset": "Ninja-And32-VK-Default",
             "configuration": "Release"
         },
         {
