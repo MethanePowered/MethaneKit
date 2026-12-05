@@ -186,7 +186,11 @@ int App::Run(const RunArgs& args)
         if (IsWindowResizeRequired())
         {
             --m_window_resize_attempts_left;
-            ResizeWindow();
+
+            // The resize is re-applied outside of the Native Activity callbacks and of the rendering,
+            // so that the errors it can fail with are reported here the same way as they are reported
+            // for those. AppViewResizeRequiredError is handled by ResizeView() and does not reach this.
+            ExecuteWithErrorHandling("Application View Resizing", false, *this, &App::ResizeWindow);
         }
 
         if (!IsReadyToRender())
@@ -529,15 +533,26 @@ bool App::HandleMotionEvent(const AInputEvent& input_event)
 {
     META_FUNCTION_TASK();
     const AInputEvent* const input_event_ptr = &input_event; // NOSONAR - Android C API takes a pointer
-    const int32_t action = AMotionEvent_getAction(input_event_ptr) & AMOTION_EVENT_ACTION_MASK;
+    const int32_t action_with_pointer_index = AMotionEvent_getAction(input_event_ptr);
+    const int32_t action = action_with_pointer_index & AMOTION_EVENT_ACTION_MASK;
     const auto touches_count = static_cast<uint32_t>(AMotionEvent_getPointerCount(input_event_ptr));
     if (!touches_count)
         return false;
 
+    // The pointer which goes up is still counted in the event and can be the one with index 0, so that
+    // the position of the first touch which remains down is reported for it instead of the lifted one
+    uint32_t position_pointer_index = 0U;
+    if (action == AMOTION_EVENT_ACTION_POINTER_UP && touches_count > 1U)
+    {
+        const auto up_pointer_index = static_cast<uint32_t>((action_with_pointer_index & AMOTION_EVENT_ACTION_POINTER_INDEX_MASK)
+                                                            >> AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT);
+        position_pointer_index = up_pointer_index ? 0U : 1U;
+    }
+
     // Touch position is reported in pixels of the native window, the same units
     // which are used for the mouse position by the Methane Kit input state
-    const pin::Mouse::Position touch_position(static_cast<int32_t>(AMotionEvent_getX(input_event_ptr, 0U)),
-                                              static_cast<int32_t>(AMotionEvent_getY(input_event_ptr, 0U)));
+    const pin::Mouse::Position touch_position(static_cast<int32_t>(AMotionEvent_getX(input_event_ptr, position_pointer_index)),
+                                              static_cast<int32_t>(AMotionEvent_getY(input_event_ptr, position_pointer_index)));
 
     switch(action)
     {
@@ -554,7 +569,8 @@ bool App::HandleMotionEvent(const AInputEvent& input_event)
 
     case AMOTION_EVENT_ACTION_POINTER_UP:
         // NOTE: the pointer which goes up is still counted in the event, so that the button is
-        //       switched to the one of the touches which remain down instead of being released
+        //       switched to the one of the touches which remain down instead of being released,
+        //       and the position reported above is taken from one of those remaining touches
         ProcessInputWithErrorHandling(&pin::IActionController::OnMousePositionChanged, touch_position);
         UpdateTouchMouseButton(touches_count - 1U, pin::Mouse::ButtonState::Pressed);
         return true;

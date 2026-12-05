@@ -205,8 +205,11 @@ void RenderContext::Resize(const FrameSize& frame_size)
         // native window is destroyed every time the application goes to the background and is created
         // anew when it returns to the foreground, so that the surface is re-created for the current
         // window of the application environment the same way as it is done in GetNextFrameBufferIndex().
-        // NOTE: the swapchain created for the lost surface is already destroyed by
-        //       ReleaseNativeSwapchainResources() above (VUID-vkDestroySurfaceKHR-surface-01266).
+        // NOTE: swapchain resources are released once again, because the loss of the surface can also be
+        //       reported by the acquisition of the first image done by InitializeNativeSwapchain() after
+        //       it has already created a new swapchain from that surface, which has to be destroyed
+        //       before the surface itself (VUID-vkDestroySurfaceKHR-surface-01266).
+        ReleaseNativeSwapchainResources();
         ResetNativeSurface();
         InitializeNativeSwapchain();
     }

@@ -22,7 +22,7 @@ the Android SDK command line tools (aapt2, zipalign and apksigner) only, without
 Java code and Gradle projects:
 
     cmake --build --preset Ninja-And-VK-Debug --target MethaneHelloTriangleApk
-    adb install -r <build-dir>/Apps/01-HelloTriangle/MethaneHelloTriangle.apk
+    adb install -r <build-dir>/Apps/01-HelloTriangle/Debug/MethaneHelloTriangle.apk
 
 Packaging requires the Android SDK with build-tools and platform JAR installed and
 is skipped with a warning when they are not found, in which case only the application
@@ -182,10 +182,10 @@ function(get_android_keystore OUT_KEYSTORE)
     # Generate a debug key store in the build directory, the same way as Android Studio does it
     set(GENERATED_KEYSTORE "${CMAKE_BINARY_DIR}/Android/debug.keystore")
     if (NOT EXISTS "${GENERATED_KEYSTORE}")
-        find_program(METHANE_KEYTOOL NAMES keytool)
+        find_program(METHANE_KEYTOOL NAMES keytool HINTS "$ENV{JAVA_HOME}/bin")
         if (NOT METHANE_KEYTOOL)
             message(WARNING "METHANE Android APK signing key store was not found and can not be generated: "
-                            "'keytool' from the Java Development Kit was not found in PATH")
+                            "'keytool' from the Java Development Kit was not found in PATH or in JAVA_HOME")
             set(${OUT_KEYSTORE} "" PARENT_SCOPE)
             return()
         endif()

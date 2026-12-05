@@ -119,9 +119,6 @@ protected:
         return static_cast<ScalarType>(scaled_size < 1.F ? scaled_size * static_cast<float>(full_size) : scaled_size);
     }
 
-private:
-    bool UpdateAndRender();
-
     template<typename ObjectType, typename FuncType, typename... ArgTypes>
     bool ExecuteWithErrorHandling(std::string_view stage_name, bool is_error_deferred, ObjectType& obj, FuncType&& func_ptr, ArgTypes&&... args)
 #ifdef _DEBUG
@@ -152,6 +149,9 @@ private:
 #endif
         return true;
     }
+
+private:
+    bool UpdateAndRender();
 
     Settings        m_settings;
     Data::FrameRect m_window_bounds;
