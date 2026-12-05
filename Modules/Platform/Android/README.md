@@ -63,10 +63,12 @@ and runs the Native Activity event loop in `Run()`. Points worth knowing:
   for the user to dismiss it.
 - **`Close()`** calls `ANativeActivity_finish()`, which asks the system to finish the activity and
   makes the event loop exit on the following `destroyRequested` flag.
-- **Full-screen** is the only mode the window supports: `SetFullScreen()` only updates the stored
-  application setting and releases the pressed keys through the base implementation, while the
-  window keeps covering the whole screen either way. The content scaling factor and the font
-  resolution are taken from the display density reported in the activity configuration.
+- **Full-screen** is the only mode the window supports: `SetFullScreen()` just forwards to the base
+  implementation, which updates the stored application setting and releases the pressed keys only
+  when the requested mode differs from the stored one, and returns `false` without changing anything
+  when it does not, while the window keeps covering the whole screen either way. The content scaling
+  factor and the font resolution are taken from the display density reported in the activity
+  configuration.
 
 ## Input/Keyboard
 
