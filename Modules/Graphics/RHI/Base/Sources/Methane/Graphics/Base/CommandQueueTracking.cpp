@@ -91,7 +91,11 @@ void CommandQueueTracking::Execute(Rhi::ICommandListSet&                       c
 
     if (!m_execution_waiting)
     {
-        m_execution_waiting_thread.join();
+        // The thread is joined only once, because this is reached by every execution
+        // which follows the one that has stopped the waiting thread with an exception
+        if (m_execution_waiting_thread.joinable())
+            m_execution_waiting_thread.join();
+
         META_CHECK_NOT_NULL_DESCR(m_execution_waiting_exception_ptr,
                                   "Command queue '{}' execution waiting thread has unexpectedly finished", GetName());
         if (m_execution_waiting_exception_ptr)
@@ -276,13 +280,17 @@ void CommandQueueTracking::CompleteCommandListSetExecution(CommandListSet&)
 void CommandQueueTracking::ShutdownQueueExecution()
 {
     META_FUNCTION_TASK();
-    if (!m_execution_waiting)
-        return;
+    if (m_execution_waiting)
+    {
+        CompleteExecutionSafely();
+        m_execution_waiting_condition_var.notify_one();
+    }
 
-    CompleteExecutionSafely();
-
-    m_execution_waiting_condition_var.notify_one();
-    m_execution_waiting_thread.join();
+    // NOTE: the thread is joined whenever it can be, also when it has already finished with an
+    //       exception and has cleared the waiting flag itself, so that it is never left joinable
+    //       for the destructor of std::thread, which terminates the process in that case.
+    if (m_execution_waiting_thread.joinable())
+        m_execution_waiting_thread.join();
 }
 
 void CommandQueueTracking::CompleteExecutionSafely()
