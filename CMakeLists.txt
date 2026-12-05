@@ -130,6 +130,12 @@ set(RESOURCES_DIR         "${CMAKE_CURRENT_SOURCE_DIR}/Resources")
 
 # CMake configuration settings
 set(CMAKE_CXX_STANDARD 20)
+
+# No sources of Methane Kit or of its external dependencies import the C++ standard library module,
+# so that it is not provided to any target. CMake 4.5 discovers "import std" support of the compiler
+# on its own, and that discovery resolves the standard library module of the build host when the
+# Android NDK toolchain is used, which then fails to compile for the Android target.
+set(CMAKE_CXX_MODULE_STD OFF)
 set(CTEST_OUTPUT_ON_FAILURE ON)
 set(PARSE_CATCH_TESTS_VERBOSE OFF)
 set(CMAKE_DISABLE_PRECOMPILE_HEADERS OFF)
