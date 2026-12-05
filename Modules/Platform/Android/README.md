@@ -41,6 +41,18 @@ be re-created for the new window after resume — see
 [Vulkan/Android/PlatformExt.cpp](../../Graphics/RHI/Vulkan/Sources/Methane/Graphics/Vulkan/Android/PlatformExt.cpp),
 which creates the surface with the `VK_KHR_android_surface` extension.
 
+Two properties of that surface differ from the desktop platforms and are handled in
+[Vulkan/RenderContext.cpp](../../Graphics/RHI/Vulkan/Sources/Methane/Graphics/Vulkan/RenderContext.cpp):
+
+- **Surface format**: the Vulkan implementation of Android enumerates the formats of a window surface
+  itself and offers only the RGBA ones, so that `RGBA8Unorm` is the default screen color format of a
+  render context on Android, while the other platforms default to `BGRA8Unorm`.
+- **Pre-transform**: Android reports the rotation of the display as the current transform of the
+  window surface, and a swap-chain created with that transform tells the presentation engine that the
+  application has rotated the rendered content itself. Methane renders in the coordinates of the
+  application view, so the swap-chain is created with the identity transform whenever the surface
+  supports it and the presentation engine performs the rotation.
+
 ## App implementation details
 
 [`Android::App`](App/Include/Methane/Platform/Android/App.h) derives from [`Base::App`](../Base/App)

@@ -466,6 +466,25 @@ vk::Extent2D RenderContext::ChooseSwapExtent(const vk::SurfaceCapabilitiesKHR& s
     );
 }
 
+vk::SurfaceTransformFlagBitsKHR RenderContext::ChooseSwapPreTransform(const vk::SurfaceCapabilitiesKHR& surface_caps)
+{
+    META_FUNCTION_TASK();
+
+    // NOTE: the pre-transform of a swapchain tells the presentation engine which transform the application
+    //       has already applied to the rendered content itself. Android reports the rotation of the display
+    //       as the current transform of the window surface, which is not the identity one as soon as the
+    //       device is rotated, while Methane renders in the coordinates of the application view and applies
+    //       no rotation of its own, so that creating the swapchain with the current transform would present
+    //       the content rotated. The identity transform is requested instead whenever the surface supports
+    //       it, which leaves the rotation to the presentation engine, and the current transform is used only
+    //       as a fallback for a surface which does not support the identity one. The current transform of a
+    //       desktop window surface is the identity one, so that nothing changes on the other platforms.
+    if (surface_caps.supportedTransforms & vk::SurfaceTransformFlagBitsKHR::eIdentity)
+        return vk::SurfaceTransformFlagBitsKHR::eIdentity;
+
+    return surface_caps.currentTransform;
+}
+
 RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::PresentModeKHR> forced_present_mode_opt) const
 {
     META_FUNCTION_TASK();
@@ -501,7 +520,7 @@ RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::Pres
                 1,
                 vk::ImageUsageFlagBits::eColorAttachment,
                 vk::SharingMode::eExclusive, 0, nullptr,
-                swap_chain_support.capabilities.currentTransform,
+                ChooseSwapPreTransform(swap_chain_support.capabilities),
                 vk::CompositeAlphaFlagBitsKHR::eOpaque,
                 swap_present_mode,
                 true

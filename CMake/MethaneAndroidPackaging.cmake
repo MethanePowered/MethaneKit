@@ -275,8 +275,11 @@ function(add_methane_android_package)
     if (ANDROID_PLATFORM_LEVEL AND ANDROID_PLATFORM_LEVEL GREATER METHANE_ANDROID_MIN_SDK_VERSION)
         set(METHANE_ANDROID_MIN_SDK_VERSION "${ANDROID_PLATFORM_LEVEL}")
     endif()
+    # NOTE: the build number is used as the version code of the package, which Android compares to
+    #       decide whether an installed package is being upgraded, and which has to be a positive
+    #       integer, so that the first version is used when no build number is given to the function.
     if (NOT APK_BUILD_NUMBER)
-        set(APK_BUILD_NUMBER 0)
+        set(APK_BUILD_NUMBER 1)
     endif()
     set(METHANE_ANDROID_VERSION_CODE "${APK_BUILD_NUMBER}")
     set(METHANE_APP_LONG_VERSION "${APK_VERSION}")

@@ -91,7 +91,7 @@ Graphics::CombinedAppSettings GetGraphicsTutorialAppSettings(const std::string& 
         },
         .render_context = rhi::RenderContextSettings {
             .frame_size = Graphics::FrameSize(),
-            .color_format = Graphics::PixelFormat::BGRA8Unorm,
+            .color_format = rhi::g_default_screen_color_format,
             .depth_stencil_format = app_options.HasBit(DepthBuffer)
                 ? Graphics::PixelFormat::Depth32Float
                 : Graphics::PixelFormat::Unknown,
