@@ -757,11 +757,8 @@
             "description": "Default Ninja Multi configuration for Android cross-compilation with the Android NDK toolchain (requires ANDROID_NDK_ROOT environment variable)",
             "inherits": "Ninja-Default-Vulkan",
             "hidden": true,
+            "toolchainFile": "$env{ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake",
             "cacheVariables": {
-                "CMAKE_TOOLCHAIN_FILE": {
-                    "type": "STRING",
-                    "value": "$env{ANDROID_NDK_ROOT}/build/cmake/android.toolchain.cmake"
-                },
                 "ANDROID_PLATFORM": {
                     "type": "STRING",
                     "value": "android-28"
@@ -925,14 +922,11 @@
             "name": "Xcode-iOS-Sim-MTL-Default",
             "displayName": "Default - Xcode - iOS Simulator (Metal)",
             "description": "Default configuration using Xcode generator for iOS Simulator (Metal)",
+            "toolchainFile": "Externals/iOS-Toolchain.cmake",
             "inherits": [
                 "Xcode-Mac-MTL-Default"
             ],
             "cacheVariables": {
-                "CMAKE_TOOLCHAIN_FILE": {
-                    "type": "STRING",
-                    "value": "Externals/iOS-Toolchain.cmake"
-                },
                 "PLATFORM": {
                     "type": "STRING",
                     "value": "SIMULATORARM64"
