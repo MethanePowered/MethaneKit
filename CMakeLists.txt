@@ -6,6 +6,10 @@ set(METHANE_VERSION_MINOR 8 CACHE STRING "Methane minor version")
 set(METHANE_VERSION_PATCH 2 CACHE STRING "Methane patch version")
 set(METHANE_VERSION_BUILD 0 CACHE STRING "Methane build version")
 
+# Minimum Android API level supported by Methane Kit:
+# Vulkan 1.1 instance, which is created by the Vulkan RHI implementation, is available since Android 9 (API 28)
+set(METHANE_ANDROID_MIN_API_LEVEL 28)
+
 # Define CMake languages list
 list(APPEND METHANE_LANGUAGES CXX C)
 if(APPLE)
@@ -43,6 +47,12 @@ if(APPLE)
     endif()
 endif()
 
+if(ANDROID)
+    # Disable tests build on Android, because cross-compiled test executables can not be run on the build host,
+    # which is required by catch_discover_tests to register Catch2 test cases in CTest
+    set(DEFAULT_TESTS_BUILD_ENABLED OFF)
+endif()
+
 if (CMAKE_BUILD_TYPE EQUAL "Release" OR
     CMAKE_BUILD_TYPE EQUAL "RelWithDebInfo")
     # Methane RHI PIMPL calls to final API implementation is enabled in Release builds only,
@@ -76,6 +86,7 @@ endif()
 
 # Profiling and instrumentation configuration
 option(METHANE_COMMAND_DEBUG_GROUPS_ENABLED "Enable command list debug groups with frame markup" OFF)
+option(METHANE_ANDROID_VALIDATION_LAYERS_ENABLED "Enable packaging of the Khronos Vulkan validation layers to the Debug Android APK packages" OFF)
 option(METHANE_LOGGING_ENABLED              "Enable debug logging" OFF)
 option(METHANE_SCOPE_TIMERS_ENABLED         "Enable low-overhead profiling with scope-timers" OFF)
 option(METHANE_ITT_INSTRUMENTATION_ENABLED  "Enable ITT instrumentation for trace capture with Intel GPA or VTune" OFF)
@@ -101,6 +112,11 @@ if(CMAKE_VERSION VERSION_EQUAL "3.28.2" AND CMAKE_GENERATOR STREQUAL "Unix Makef
     set(METHANE_PRECOMPILED_HEADERS_ENABLED OFF CACHE BOOL "" FORCE)
 endif()
 
+if(ANDROID AND NOT METHANE_GFX_VULKAN_ENABLED)
+    message(STATUS "METHANE Vulkan graphics API is forcibly enabled, because it is the only one supported on Android")
+    set(METHANE_GFX_VULKAN_ENABLED ON CACHE BOOL "" FORCE)
+endif()
+
 if(METHANE_METAL_SHADER_CONVERTER_ENABLED AND NOT METHANE_METAL_ARGUMENT_BUFFERS_ENABLED)
     message(WARNING "METHANE Metal Argument Buffer is forcibly enabled because it is required by Metal Shader Converter")
     set(METHANE_METAL_ARGUMENT_BUFFERS_ENABLED ON CACHE BOOL "" FORCE)
@@ -115,6 +131,17 @@ set(RESOURCES_DIR         "${CMAKE_CURRENT_SOURCE_DIR}/Resources")
 
 # CMake configuration settings
 set(CMAKE_CXX_STANDARD 20)
+
+# No sources of Methane Kit or of its external dependencies declare or import C++ modules, so that
+# the C++20 sources are not scanned for them and the standard library module is not provided to any
+# target. Scanning is enabled by default for the C++20 targets built with the Ninja generators, and
+# CMake 4.5 discovers "import std" support of the compiler on its own as a part of it, which resolves
+# the standard library module of the build host when the Android NDK toolchain is used: the scan of
+# that module then fails to compile for the Android target. Disabling the scan also saves the time it
+# takes for every source file. NOTE: CMAKE_CXX_MODULE_STD alone does not prevent this, because the
+# synthetic target of the standard library module is created by the scan itself.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+set(CMAKE_CXX_MODULE_STD OFF)
 set(CTEST_OUTPUT_ON_FAILURE ON)
 set(PARSE_CATCH_TESTS_VERBOSE OFF)
 set(CMAKE_DISABLE_PRECOMPILE_HEADERS OFF)

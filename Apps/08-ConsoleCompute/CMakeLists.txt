@@ -1,5 +1,5 @@
-if(APPLE_IOS OR APPLE_TVOS)
-    # Console applications are not supported on iOS / tvOS
+if(APPLE_IOS OR APPLE_TVOS OR ANDROID)
+    # Console applications are not supported on iOS / tvOS / Android
     return()
 endif()
 

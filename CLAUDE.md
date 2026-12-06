@@ -55,9 +55,39 @@ Or invoke the Catch2 binary directly, selecting a single case by name or a group
 
 Tests never touch a real GPU: they link `MethaneGraphicsRhiNull`/`MethaneGraphicsRhiNullImpl`, the Null RHI backend that exists solely for unit testing.
 
+### Running the applications — required before every commit
+
+Because the unit tests never touch a real GPU, they prove nothing about the rendering code. **Always run
+every application locally with the applications test script and get a clean result before committing and
+pushing a change.** Use [Build/Unix/CI/RunApplicationsTest.sh](Build/Unix/CI/RunApplicationsTest.sh) for
+Linux and macOS and [Build/Android/CI/RunApplicationsTest.sh](Build/Android/CI/RunApplicationsTest.sh)
+for Android, each of which runs every application built in a build directory one by one and fails when
+one of them exits early, crashes or writes a Vulkan error to its output:
+
+```bash
+./Build/Unix/CI/RunApplicationsTest.sh -c Release Build/Output/Ninja-Lin-VK-Default/Build
+```
+
+```bash
+./Build/Android/CI/RunApplicationsTest.sh -c Debug Build/Output/Ninja-And-Sim-VK-Default/Build
+```
+
+Run `--help` for the options; `-i NAME` restricts the run to one application while iterating. Note that
+the Android emulator crashes in its own gfxstream host renderer under the continuously rendering
+tutorials, which is not a fault of the change under test — see
+[Modules/Platform/Android/README.md](Modules/Platform/Android/README.md#running-applications-in-the-emulator). Build the
+configuration being tested first, and note that building an application target alone does not repackage
+its Android APK — build the `<Target>Apk` target, or the whole preset, so the package under test is current.
+
+Treat a passing run as necessary but not sufficient: the script only reads what the applications write,
+so enable the Vulkan validation layers when the change touches the graphics code. They are on by default
+in a Debug desktop build, and `METHANE_ANDROID_VALIDATION_LAYERS_ENABLED=ON` packages them into the Debug
+Android APK packages. A change to the RHI needs the run repeated per backend, since only one backend is
+compiled per configuration.
+
 ### Key CMake options
 
-`METHANE_GFX_VULKAN_ENABLED` (default `OFF`) switches Windows/macOS from their native API (DirectX 12 / Metal) to Vulkan; Linux is always Vulkan. Others worth knowing: `METHANE_CHECKS_ENABLED`, `METHANE_LOGGING_ENABLED` (off even in Debug presets — `META_LOG` is compiled out), `METHANE_RHI_PIMPL_INLINE_ENABLED`, `METHANE_TRACY_PROFILING_ENABLED`, `METHANE_ITT_INSTRUMENTATION_ENABLED`, `METHANE_GPU_INSTRUMENTATION_ENABLED`. Full table in [Build/README.md](Build/README.md#cmake-options).
+`METHANE_GFX_VULKAN_ENABLED` (default `OFF`) switches Windows/macOS from their native API (DirectX 12 / Metal) to Vulkan; Linux is always Vulkan. Others worth knowing: `METHANE_CHECKS_ENABLED`, `METHANE_LOGGING_ENABLED` (off even in Debug presets — `META_LOG` is compiled out), `METHANE_RHI_PIMPL_INLINE_ENABLED`, `METHANE_TRACY_PROFILING_ENABLED`, `METHANE_ITT_INSTRUMENTATION_ENABLED`, `METHANE_GPU_INSTRUMENTATION_ENABLED`, `METHANE_ANDROID_VALIDATION_LAYERS_ENABLED`. Full table in [Build/README.md](Build/README.md#cmake-options).
 
 ## Architecture
 

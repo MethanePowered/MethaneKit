@@ -7,6 +7,10 @@ if(WIN32)
     add_subdirectory(Windows)
 elseif(APPLE)
     add_subdirectory(Apple)
+elseif(ANDROID)
+    # NOTE: Android is checked before the Linux fallback below,
+    #       because the Android NDK CMake toolchain also defines UNIX
+    add_subdirectory(Android)
 else() # Linux
     add_subdirectory(Linux)
 endif()

@@ -33,6 +33,7 @@ Vulkan implementation of the device interface.
 #include <vulkan/vulkan.hpp>
 #include <map>
 #include <mutex>
+#include <deque>
 
 namespace Methane::Graphics::Vulkan
 {
@@ -50,10 +51,13 @@ public:
     [[nodiscard]] bool                      CanPresentToWindow() const noexcept  { return m_can_present_to_window; }
     [[nodiscard]] const std::vector<float>& GetPriorities() const noexcept       { return m_priorities; }
     [[nodiscard]] bool                      HasFreeQueues() const;
+    [[nodiscard]] bool                      IsQueueSharingEnabled() const noexcept { return m_is_queue_sharing_enabled; }
     [[nodiscard]] uint32_t                  ClaimQueueIndex() const;
+    [[nodiscard]] std::mutex&               GetQueueMutex(uint32_t queue_index) const;
 
     void ReleaseQueueIndex(uint32_t queue_index) const;
     void IncrementQueuesCount(uint32_t extra_queues_count);
+    void EnableQueueSharing() noexcept { m_is_queue_sharing_enabled = true; }
 
 private:
     uint32_t           m_family_index;
@@ -62,10 +66,28 @@ private:
     bool               m_can_present_to_window;
     std::vector<float> m_priorities;
 
+    // Queue sharing is enabled when the device has fewer queues in the families supporting the required
+    // types than the device capabilities ask for, so that a queue of this reservation is claimed by more
+    // than one command queue instead of the device being rejected as incompatible (see Device.cpp).
+    bool m_is_queue_sharing_enabled = false;
+
     // Queue indices are claimed and released by the command queues, which may be created and destroyed
     // from different threads, so the free indices set is guarded with the mutex.
     mutable Data::RangeSet<uint32_t>  m_free_indices;
     mutable TracyLockable(std::mutex, m_free_indices_mutex);
+
+    // Number of the extra claims of each queue of this reservation, which are made when the free indices
+    // are exhausted and queue sharing is enabled, used to release the shared claims before the free ones
+    mutable std::vector<uint32_t> m_shared_claims_counts;
+    mutable uint32_t              m_next_shared_queue_index = 0U;
+
+    // Submissions to one Vulkan queue have to be synchronized externally, which the command queues sharing
+    // it do with the mutex of its index, kept here because the reservation is what they have in common and
+    // outlives every command queue using it. The deque is grown by IncrementQueuesCount() without moving
+    // the mutexes it holds, which a vector could not do and a mutex would not allow, so that the references
+    // taken by the command queues stay valid. It is guarded by m_free_indices_mutex, like the free
+    // indices which are claimed and released together with these mutexes.
+    mutable std::deque<std::mutex> m_queue_mutexes;
 };
 
 class Device final

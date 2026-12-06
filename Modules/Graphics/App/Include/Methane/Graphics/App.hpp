@@ -122,22 +122,23 @@ public:
         const Opt<ResourceRestoreInfo> depth_restore_info_opt = ReleaseDepthTexture();
 
         // Resize render context
-        GetRenderContext().Resize(frame_size);
-
-        // Restore frame and depth buffers with new size and update textures in render pass settings
-        RestoreDepthTexture(depth_restore_info_opt);
-        for (FrameT& frame : m_frames)
+        try
         {
-            ResourceRestoreInfo& frame_restore_info = frame_restore_infos[frame.index];
-            frame.screen_texture = GetRenderContext().CreateTexture(Rhi::TextureSettings::ForFrameBuffer(GetRenderContext().GetSettings(), frame.index));
-            frame.screen_texture.RestoreDescriptorViews(frame_restore_info.descriptor_by_view_id);
-            frame.screen_texture.SetName(frame_restore_info.name);
-            frame.screen_pass.Update({
-                GetScreenPassAttachments(frame.screen_texture),
-                frame_size
-            });
+            GetRenderContext().Resize(frame_size);
+        }
+        catch(const Platform::AppViewResizeRequiredError&)
+        {
+            // This is the only error after which the platform application re-applies the view size, so
+            // that the frame and depth textures released above are restored before it is propagated:
+            // the re-applied resize would otherwise dereference the released ones. Vulkan RHI reports it
+            // once the swapchain has been re-created, which is why the frame buffers it is restored from
+            // are available here, unlike after an error which has left the render context without them.
+            RestoreFrameAndDepthTextures(frame_restore_infos, depth_restore_info_opt, frame_size);
+            throw;
         }
 
+        // Restore frame and depth buffers with new size and update textures in render pass settings
+        RestoreFrameAndDepthTextures(frame_restore_infos, depth_restore_info_opt, frame_size);
         return true;
     }
 
@@ -169,6 +170,27 @@ protected:
     std::vector<FrameT>& GetFrames() noexcept { return m_frames; }
 
 private:
+    // Re-creates the frame and depth textures released before the render context was resized with the
+    // new frame size and updates them in the settings of the render passes they are attached to
+    void RestoreFrameAndDepthTextures(const std::vector<ResourceRestoreInfo>& frame_restore_infos,
+                                      const Opt<ResourceRestoreInfo>& depth_restore_info_opt,
+                                      const FrameSize& frame_size)
+    {
+        META_FUNCTION_TASK();
+        RestoreDepthTexture(depth_restore_info_opt);
+        for (FrameT& frame : m_frames)
+        {
+            const ResourceRestoreInfo& frame_restore_info = frame_restore_infos[frame.index];
+            frame.screen_texture = GetRenderContext().CreateTexture(Rhi::TextureSettings::ForFrameBuffer(GetRenderContext().GetSettings(), frame.index));
+            frame.screen_texture.RestoreDescriptorViews(frame_restore_info.descriptor_by_view_id);
+            frame.screen_texture.SetName(frame_restore_info.name);
+            frame.screen_pass.Update({
+                GetScreenPassAttachments(frame.screen_texture),
+                frame_size
+            });
+        }
+    }
+
     std::vector<FrameT> m_frames;
 };
 

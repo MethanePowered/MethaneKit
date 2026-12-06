@@ -10,6 +10,7 @@ Platform modules are grouped by platform support, similar to [Graphics RHI](../G
 | [Base](Base/README.md)                  | `Methane::Platform[::Base]`  | All platform-independent implementations                         |
 | [Windows](Windows/README.md)            | `Methane::Platform::Windows` | Windows-specific implementations                                 |
 | [Linux](Linux/README.md)                | `Methane::Platform::Linux`   | Linux-specific implementations                                   |
+| [Android](Android/README.md)            | `Methane::Platform::Android` | Android-specific implementations                                 |
 | [Apple](Apple/README.md)                | `Methane::Platform::Apple`   | Implementations shared by all Apple platforms                    |
 | [Apple/MacOS](Apple/MacOS/README.md)    | `Methane::Platform::MacOS`   | MacOS-specific implementations                                   |
 | [Apple/iOS](Apple/iOS/README.md)        | `Methane::Platform::iOS`     | iOS / tvOS-specific implementations                              |
@@ -39,6 +40,7 @@ see [Platform App description](Impl/App/README.md) for details.
 | [Base/AppController](Base/AppController) | MethanePlatformAppController |
 | [Windows/App](Windows/App)               | MethanePlatformAppWindows    |
 | [Linux/App](Linux/App)                   | MethanePlatformAppLinux      |
+| [Android/App](Android/App)               | MethanePlatformAppAndroid    |
 | [Apple/MacOS/App](Apple/MacOS/App)       | MethanePlatformAppMacOS      |
 | [Apple/iOS/App](Apple/iOS/App)           | MethanePlatformAppIOS        |
 | [Impl/App](Impl/App)                     | MethanePlatformApp           |
@@ -51,6 +53,7 @@ Application view and environment platform-abstraction classes.
 |----------------------------------------------|-------------------------------|
 | [Windows/AppView](Windows/AppView)           | MethanePlatformAppViewWindows |
 | [Linux/AppView](Linux/AppView)               | MethanePlatformAppViewLinux   |
+| [Android/AppView](Android/AppView)           | MethanePlatformAppViewAndroid |
 | [Apple/MacOS/AppView](Apple/MacOS/AppView)   | MethanePlatformAppViewMacOS   |
 | [Apple/iOS/AppView](Apple/iOS/AppView)       | MethanePlatformAppViewIOS     |
 | [Impl/AppView](Impl/AppView)                 | MethanePlatformAppView        |
@@ -64,6 +67,7 @@ Application input with mouse and keyboard and platform-specific handling impleme
 | [Base/Input/Keyboard](Base/Input/Keyboard)                          | MethanePlatformInputKeyboardBase      |
 | [Windows/Input/Keyboard](Windows/Input/Keyboard)                    | MethanePlatformInputKeyboardWindows   |
 | [Linux/Input/Keyboard](Linux/Input/Keyboard)                        | MethanePlatformInputKeyboardLinux     |
+| [Android/Input/Keyboard](Android/Input/Keyboard)                    | MethanePlatformInputKeyboardAndroid   |
 | [Apple/MacOS/Input/Keyboard](Apple/MacOS/Input/Keyboard)            | MethanePlatformInputKeyboardMacOS     |
 | [Impl/Input/Keyboard](Impl/Input/Keyboard)                          | MethanePlatformInputKeyboard          |
 | [Base/Input/Mouse](Base/Input/Mouse)                                | MethanePlatformInputMouse             |
@@ -75,6 +79,8 @@ The platform-specific `Keyboard::NativeKey` structure is defined in the
 platform-independent `Keyboard::Key`, `Keyboard::KeyConverter` and `Keyboard::State` classes
 are defined in `<Methane/Platform/Input/Keyboard.h>` of the `Base` group.
 iOS and tvOS have no native keyboard event translation implementation.
+On Android key events are translated from the `AKEYCODE_*` codes delivered by the Native Activity
+input queue, with the hardware Back button mapped to the `Escape` key to close the application.
 
 ### Utils
 
@@ -85,6 +91,7 @@ Platform utilities.
 | [Base/Utils](Base/Utils)       | MethanePlatformUtilsBase    |
 | [Windows/Utils](Windows/Utils) | MethanePlatformUtilsWindows |
 | [Linux/Utils](Linux/Utils)     | MethanePlatformUtilsLinux   |
+| [Android/Utils](Android/Utils) | MethanePlatformUtilsAndroid |
 | [Apple/Utils](Apple/Utils)     | MethanePlatformUtilsApple   |
 | [Impl/Utils](Impl/Utils)       | MethanePlatformUtils        |
 

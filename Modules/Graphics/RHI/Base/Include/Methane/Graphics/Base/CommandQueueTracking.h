@@ -130,7 +130,10 @@ private:
     TracyLockable(std::mutex,             m_execution_waiting_mutex);
     std::condition_variable_any           m_execution_waiting_condition_var;
     std::atomic<bool>                     m_execution_waiting{ true };
-    std::jthread                          m_execution_waiting_thread;
+    // NOTE: std::thread is used instead of std::jthread, which the libc++ of the Android NDK provides
+    //       only as an experimental feature, while the execution waiting thread is stopped with the
+    //       m_execution_waiting flag and is joined explicitly, never with a std::stop_token.
+    std::thread                           m_execution_waiting_thread; // NOSONAR - std::jthread is unavailable in the Android NDK
     std::exception_ptr                    m_execution_waiting_exception_ptr;
     std::atomic<bool>                     m_name_changed{ true };
     mutable Ptr<Rhi::ITimestampQueryPool> m_timestamp_query_pool_ptr;

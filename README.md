@@ -8,9 +8,9 @@
 [![Test Space Metric](https://methanepowered.testspace.com/spaces/190760/badge?token=196ea878d56f2b034a8d29a9b4ba6a94c968643c)](https://methanepowered.testspace.com/spaces/190760?utm_campaign=badge&utm_medium=referral&utm_source=test "Test Cases")
 
 **Easy to use modern 3D graphics rendering abstraction API and cross-platform application framework:**
-- **Builds on top of modern native 3D graphics APIs**: DirectX 12 on Windows, Vulkan on Linux, Metal on macOS, iOS & tvOS.
+- **Builds on top of modern native 3D graphics APIs**: DirectX 12 on Windows, Vulkan on Linux & Android, Metal on macOS, iOS & tvOS.
 - **Simplifies modern graphics programming** with an object-oriented medium-level graphics API inspired by the simplicity of Apple Metal. Common shaders code in HLSL 6 is used on all platforms.
-- **Provides a cross-platform application framework** with a CMake build toolchain, platform-independent application foundation classes, and a native-GUI layer for Windows, Linux, and macOS.
+- **Provides a cross-platform application framework** with a CMake build toolchain, platform-independent application foundation classes, and a native-GUI layer for Windows, Linux, macOS, and Android.
 
 Download [release builds](https://github.com/MethanePowered/MethaneKit/releases) with pre-built samples, tutorials, and tests to try them out.
 Check the latest build status, tests, code coverage, and analysis results or get build artifacts from [GitHub Actions](https://github.com/MethanePowered/MethaneKit/actions) CI and [Sonar Cloud](https://sonarcloud.io/organizations/methane-powered).
@@ -27,6 +27,7 @@ See the [Build Instructions](/Build/README.md) topic for manual build instructio
 | <img src="https://github.com/MethanePowered/MethaneKit/blob/master/Docs/Images/Platforms/MacOS.png" width=24 valign="middle"> **MacOS**         | <img src="https://github.com/MethanePowered/MethaneKit/blob/master/Docs/Images/GraphicsApi/MetalSmall.png" width=24 valign="middle"> Metal          | [![MacOS Master Build](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/egorodet/96d788046ccd52b45b3354a99f8569c3/raw/MethaneKit_MacOS_MTL_Release_master.json)](https://github.com/MethanePowered/MethaneKit/actions/workflows/ci-build.yml?query=branch%3Amaster)      | [![MacOS Develop Build](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/egorodet/96d788046ccd52b45b3354a99f8569c3/raw/MethaneKit_MacOS_MTL_Release_develop.json)](https://github.com/MethanePowered/MethaneKit/actions/workflows/ci-build.yml?query=branch%3Adevelop)      |
 | <img src="https://github.com/MethanePowered/MethaneKit/blob/master/Docs/Images/Platforms/iOS.png" width=24 valign="middle"> **iOS** (Sim)       | <img src="https://github.com/MethanePowered/MethaneKit/blob/master/Docs/Images/GraphicsApi/MetalSmall.png" width=24 valign="middle"> Metal          | [![iOS Master Build](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/egorodet/96d788046ccd52b45b3354a99f8569c3/raw/MethaneKit_iOS_Sim_MTL_Release_master.json)](https://github.com/MethanePowered/MethaneKit/actions/workflows/ci-build.yml?query=branch%3Amaster)      | [![iOS Develop Build](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/egorodet/96d788046ccd52b45b3354a99f8569c3/raw/MethaneKit_iOS_Sim_MTL_Release_develop.json)](https://github.com/MethanePowered/MethaneKit/actions/workflows/ci-build.yml?query=branch%3Adevelop)      |
 | <img src="https://github.com/MethanePowered/MethaneKit/blob/master/Docs/Images/Platforms/iOS.png" width=24 valign="middle"> **tvOS** (Sim)      | <img src="https://github.com/MethanePowered/MethaneKit/blob/master/Docs/Images/GraphicsApi/MetalSmall.png" width=24 valign="middle"> Metal          | [![tvOS Master Build](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/egorodet/96d788046ccd52b45b3354a99f8569c3/raw/MethaneKit_tvOS_Sim_MTL_Release_master.json)](https://github.com/MethanePowered/MethaneKit/actions/workflows/ci-build.yml?query=branch%3Amaster)    | [![tvOS Develop Build](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/egorodet/96d788046ccd52b45b3354a99f8569c3/raw/MethaneKit_tvOS_Sim_MTL_Release_develop.json)](https://github.com/MethanePowered/MethaneKit/actions/workflows/ci-build.yml?query=branch%3Adevelop)    |
+| **Android** (arm64)                                                                                                                            | <img src="https://github.com/MethanePowered/MethaneKit/blob/master/Docs/Images/GraphicsApi/VulkanSmall.png" width=24 valign="middle"> Vulkan        | [![Android Master Build](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/egorodet/96d788046ccd52b45b3354a99f8569c3/raw/MethaneKit_Android_VK_Release_master.json)](https://github.com/MethanePowered/MethaneKit/actions/workflows/ci-build.yml?query=branch%3Amaster) | [![Android Develop Build](https://img.shields.io/endpoint?url=https://gist.githubusercontent.com/egorodet/96d788046ccd52b45b3354a99f8569c3/raw/MethaneKit_Android_VK_Release_develop.json)](https://github.com/MethanePowered/MethaneKit/actions/workflows/ci-build.yml?query=branch%3Adevelop) |
 
 [Static code analysis](#static-code-analysis) scans are performed as a part of automated CI build process on master and develop branches
 with up-to-date results published on [Sonar Cloud](https://sonarcloud.io/organizations/methane-powered).
@@ -60,6 +61,7 @@ with up-to-date results published on [Sonar Cloud](https://sonarcloud.io/organiz
   - [Linux Build with Unix Makefiles](/Build/README.md#linux-build-with-unix-makefiles)
   - [MacOS Build with XCode](/Build/README.md#macos-build-with-xcode)
   - [iOS and tvOS Build with XCode](/Build/README.md#ios-and-tvos-build-with-xcode)
+  - [Android Build with Android NDK](/Build/README.md#android-build-with-android-ndk)
 - [CMake Generator](/Build/README.md#cmake-generator)
   - [CMake Options](/Build/README.md#cmake-options)
   - [CMake Presets](/Build/README.md#cmake-presets)
@@ -104,7 +106,7 @@ Samples are distributes in form of separate repositories.
 
 ### Features
 
-- **Cross-platform application & input classes**: Supports Windows, macOS, and Linux
+- **Cross-platform application & input classes**: Supports Windows, macOS, Linux, and Android
   - **CMake modules** for convenient application build configuration, adding shaders, and embedding resources
   - **HLSL-6 Shaders** serving all graphics APIs, converted to native shader language and compiled at build time with SPIRV-Cross & DirectXCompiler
   - **HLSL++ Math** library with [HLSL-like syntax](https://docs.microsoft.com/en-us/windows/desktop/direct3dhlsl/dx-graphics-hlsl-reference) in C++
@@ -130,7 +132,7 @@ Samples are distributes in form of separate repositories.
   - Typography library for font loading, dynamic atlas updating, text rendering, and layout
   - Widgets library (under development)
 - **Platform Infrastructure**:
-  - Base application with window management and input handling for Windows, macOS, and Linux
+  - Base application with window management and input handling for Windows, macOS, Linux, and Android
   - Events mechanism connecting emitters and receivers via callback interfaces
   - Animations subsystem
   - Embedded resource providers

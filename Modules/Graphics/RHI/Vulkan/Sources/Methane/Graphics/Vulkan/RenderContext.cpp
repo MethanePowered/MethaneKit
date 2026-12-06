@@ -45,6 +45,7 @@ Vulkan implementation of the render context interface.
 #include <ranges>
 #include <algorithm>
 #include <cassert>
+#include <mutex>
 
 namespace Methane::Graphics::Vulkan
 {
@@ -195,7 +196,49 @@ void RenderContext::Resize(const FrameSize& frame_size)
 
     Context<Base::RenderContext>::Resize(frame_size);
 
-    InitializeNativeSwapchain();
+    try
+    {
+#ifdef __ANDROID__
+        // NOTE: Android samples the geometry and the display transform of the native window when the window
+        //       surface is created and keeps reporting them as the capabilities of that surface, so that the
+        //       surface of a rotated display keeps reporting the extent and the transform the window had
+        //       before the rotation, while the application view is already resized to the new ones. The
+        //       swapchain created from those stale capabilities would get the images of the previous
+        //       orientation, which the frame buffer textures and the render passes of the new frame size
+        //       would then be created for, breaking the requirement for a frame buffer to be no larger than
+        //       its attachments (VUID-VkFramebufferCreateInfo-pAttachments-00882) and hanging the GPU.
+        //       The surface is re-created for the very same window to sample them anew. This is done on
+        //       Android only, where the window surface is the only one sampling its window once: the
+        //       capabilities of a desktop window surface follow the geometry of its window.
+        if (IsNativeSurfaceExtentOutdated(frame_size))
+        {
+            ResetNativeSurface();
+
+            // The window geometry can still be in flux, for example when the display is rotated again while
+            // the previous rotation is being applied, so that rendering is stopped until the application view
+            // is resized once more instead of creating a swapchain which does not match the render context.
+            if (IsNativeSurfaceExtentOutdated(frame_size))
+                throw Methane::Platform::AppViewResizeRequiredError();
+        }
+#endif
+
+        InitializeNativeSwapchain();
+    }
+    catch(const vk::SurfaceLostKHRError&)
+    {
+        // The window the surface was created for no longer exists, which happens on Android where the
+        // native window is destroyed every time the application goes to the background and is created
+        // anew when it returns to the foreground, so that the surface is re-created for the current
+        // window of the application environment the same way as it is done in GetNextFrameBufferIndex().
+        // NOTE: swapchain resources are released once again, because the loss of the surface can also be
+        //       reported by the acquisition of the first image done by InitializeNativeSwapchain() after
+        //       it has already created a new swapchain from that surface, which has to be destroyed
+        //       before the surface itself (VUID-vkDestroySurfaceKHR-surface-01266).
+        ReleaseNativeSwapchainResources();
+        ResetNativeSurface();
+        InitializeNativeSwapchain();
+    }
+
     UpdateFrameBufferIndex();
 }
 
@@ -217,6 +260,7 @@ void RenderContext::Present()
     vk::Result present_result = vk::Result::eSuccess;
     try
     {
+        std::scoped_lock queue_guard(render_command_queue.GetNativeQueueMutex());
         present_result = render_command_queue.GetNativeQueue().presentKHR(present_info);
     }
     catch(const vk::OutOfDateKHRError&)
@@ -325,17 +369,22 @@ uint32_t RenderContext::GetNextFrameBufferIndex()
 
         case eErrorSurfaceLostKHR:
             // NOTE: the swapchain created for the lost surface has to be destroyed before the surface itself
-            // (VUID-vkDestroySurfaceKHR-surface-01266), and reset() is used instead of release() used here before,
-            // which only gave up the handle ownership, leaking the surface object and leaving it bound to the window.
-            // Swapchain resources are released and re-initialized directly instead of calling ResetNativeSwapchain(),
-            // because the latter calls UpdateFrameBufferIndex(), which would re-enter this function recursively.
+            // (VUID-vkDestroySurfaceKHR-surface-01266), which is why ReleaseNativeSwapchainResources() is called
+            // before ResetNativeSurface(). Swapchain resources are released and re-initialized directly instead
+            // of calling ResetNativeSwapchain(), because the latter calls UpdateFrameBufferIndex(), which would
+            // re-enter this function recursively.
             ReleaseNativeSwapchainResources();
-            m_vk_unique_surface.reset();
-            m_vk_unique_surface = Platform::CreateVulkanSurfaceForWindow(static_cast<System&>(Rhi::ISystem::Get()).GetNativeInstance(), m_app_env);
+            ResetNativeSurface();
             InitializeNativeSwapchain();
             // Image was not acquired, and it has to be taken from the newly created swapchain.
             retry_acquire = true;
             break;
+
+        case eErrorOutOfDateKHR:
+            // Swapchain no longer matches the surface properties, which happens for example after the
+            // device rotation on Android: rendering is stopped until the application view is resized,
+            // the same way as it is done for the vk::OutOfDateKHRError thrown from Present() below.
+            throw Methane::Platform::AppViewResizeRequiredError();
 
         case eTimeout:
         case eNotReady:
@@ -443,6 +492,64 @@ vk::Extent2D RenderContext::ChooseSwapExtent(const vk::SurfaceCapabilitiesKHR& s
     );
 }
 
+#ifdef __ANDROID__
+
+bool RenderContext::IsNativeSurfaceExtentOutdated(const FrameSize& frame_size) const
+{
+    META_FUNCTION_TASK();
+    const vk::SurfaceCapabilitiesKHR surface_caps = GetVulkanDevice().GetNativePhysicalDevice().getSurfaceCapabilitiesKHR(GetNativeSurface());
+
+    // The extent of a surface which leaves the choice of the swapchain size to the application can not be
+    // outdated: ChooseSwapExtent() takes the frame size of the render context itself for such a surface.
+    if (surface_caps.currentExtent.width == std::numeric_limits<uint32_t>::max())
+        return false;
+
+    return surface_caps.currentExtent.width  != frame_size.GetWidth() ||
+           surface_caps.currentExtent.height != frame_size.GetHeight();
+}
+
+#endif // __ANDROID__
+
+vk::SurfaceTransformFlagBitsKHR RenderContext::ChooseSwapPreTransform(const vk::SurfaceCapabilitiesKHR& surface_caps)
+{
+    META_FUNCTION_TASK();
+
+    // NOTE: the pre-transform of a swapchain tells the presentation engine which transform the application
+    //       has already applied to the rendered content itself. Android reports the rotation of the display
+    //       as the current transform of the window surface, which is not the identity one as soon as the
+    //       device is rotated, while Methane renders in the coordinates of the application view and applies
+    //       no rotation of its own, so that creating the swapchain with the current transform would present
+    //       the content rotated. The identity transform is requested instead whenever the surface supports
+    //       it, which leaves the rotation to the presentation engine, and the current transform is used only
+    //       as a fallback for a surface which does not support the identity one. The current transform of a
+    //       desktop window surface is the identity one, so that nothing changes on the other platforms.
+    if (surface_caps.supportedTransforms & vk::SurfaceTransformFlagBitsKHR::eIdentity)
+        return vk::SurfaceTransformFlagBitsKHR::eIdentity;
+
+    return surface_caps.currentTransform;
+}
+
+vk::CompositeAlphaFlagBitsKHR RenderContext::ChooseSwapCompositeAlpha(const vk::SurfaceCapabilitiesKHR& surface_caps)
+{
+    META_FUNCTION_TASK();
+
+    // NOTE: the composite alpha of a swapchain tells the presentation engine how to blend the presented
+    //       content with the rest of the content of the window system. Methane presents opaque frames, so
+    //       that the opaque mode is requested whenever the surface supports it, which every desktop window
+    //       surface does. The window surface of Android supports the inherit mode alone, which leaves the
+    //       blending to the window system, where the Native Activity window is opaque anyway, so that the
+    //       first supported mode is requested as a fallback instead of the unsupported opaque one.
+    using enum vk::CompositeAlphaFlagBitsKHR;
+    for (const vk::CompositeAlphaFlagBitsKHR composite_alpha : { eOpaque, eInherit, ePreMultiplied, ePostMultiplied })
+    {
+        if (surface_caps.supportedCompositeAlpha & composite_alpha)
+            return composite_alpha;
+    }
+
+    META_UNEXPECTED_RETURN_DESCR(static_cast<uint32_t>(surface_caps.supportedCompositeAlpha),
+                                 eOpaque, "window surface supports no known composite alpha mode");
+}
+
 RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::PresentModeKHR> forced_present_mode_opt) const
 {
     META_FUNCTION_TASK();
@@ -478,8 +585,8 @@ RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::Pres
                 1,
                 vk::ImageUsageFlagBits::eColorAttachment,
                 vk::SharingMode::eExclusive, 0, nullptr,
-                swap_chain_support.capabilities.currentTransform,
-                vk::CompositeAlphaFlagBitsKHR::eOpaque,
+                ChooseSwapPreTransform(swap_chain_support.capabilities),
+                ChooseSwapCompositeAlpha(swap_chain_support.capabilities),
                 swap_present_mode,
                 true
             )
@@ -488,6 +595,15 @@ RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::Pres
         swap_extent,
         image_count
     };
+}
+
+void RenderContext::ResetNativeSurface()
+{
+    META_FUNCTION_TASK();
+    // NOTE: reset() is used instead of release() used here before, which only gave up the handle ownership,
+    //       leaking the surface object and leaving it bound to the window it was created for.
+    m_vk_unique_surface.reset();
+    m_vk_unique_surface = Platform::CreateVulkanSurfaceForWindow(static_cast<System&>(Rhi::ISystem::Get()).GetNativeInstance(), m_app_env);
 }
 
 void RenderContext::InitializeNativeSwapchain()
@@ -525,9 +641,22 @@ void RenderContext::InitializeNativeSwapchain()
 
     // Acquire first image from swapchain
     const vk::UniqueFence first_image_fence = m_vk_device.createFenceUnique(vk::FenceCreateInfo());
-    const vk::ResultValue<uint32_t> first_image_acquire_result = m_vk_device.acquireNextImageKHR(GetNativeSwapchain(), std::numeric_limits<uint64_t>::max(), {}, first_image_fence.get());
-    META_CHECK_EQUAL_DESCR(first_image_acquire_result.result, vk::Result::eSuccess, "failed to acquire first image of the just created swapchain");
-    InvalidateFrameBufferIndex(first_image_acquire_result.value);
+    uint32_t first_image_index = 0U;
+    try
+    {
+        const vk::ResultValue<uint32_t> first_image_acquire_result = m_vk_device.acquireNextImageKHR(GetNativeSwapchain(), std::numeric_limits<uint64_t>::max(), {}, first_image_fence.get());
+        META_CHECK_EQUAL_DESCR(first_image_acquire_result.result, vk::Result::eSuccess, "failed to acquire first image of the just created swapchain");
+        first_image_index = first_image_acquire_result.value;
+    }
+    catch(const vk::OutOfDateKHRError&)
+    {
+        // Surface properties no longer match the swapchain which has just been created from them, which
+        // happens for example when the device is rotated again while the view is being resized, so that
+        // the resize of the application view is requested the same way as it is done for the same error
+        // in GetNextFrameBufferIndex() and in Present() instead of failing the swapchain initialization.
+        throw Methane::Platform::AppViewResizeRequiredError();
+    }
+    InvalidateFrameBufferIndex(first_image_index);
 
     const vk::Result wait_first_image_result = m_vk_device.waitForFences(first_image_fence.get(), true, std::numeric_limits<uint64_t>::max());
     META_CHECK_EQUAL_DESCR(wait_first_image_result, vk::Result::eSuccess, "failed to wait for acquiring first image of the just created swapchain");

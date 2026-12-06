@@ -32,6 +32,8 @@ Vulkan fence implementation.
 
 #include <nowide/convert.hpp>
 
+#include <mutex>
+
 namespace Methane::Graphics::Vulkan
 {
 
@@ -60,7 +62,9 @@ void Fence::Signal()
     vk::SubmitInfo vk_submit_info({}, {}, {}, GetNativeSemaphore());
     vk_submit_info.setPNext(&vk_semaphore_submit_info);
 
-    GetVulkanCommandQueue().GetNativeQueue().submit(vk_submit_info);
+    const CommandQueue& vulkan_command_queue = GetVulkanCommandQueue();
+    std::scoped_lock queue_guard(vulkan_command_queue.GetNativeQueueMutex());
+    vulkan_command_queue.GetNativeQueue().submit(vk_submit_info);
 }
 
 void Fence::WaitOnCpu()
