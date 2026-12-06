@@ -31,16 +31,17 @@
 #   verified, which is still enough to detect a device lost, an out of memory or a failed swapchain.
 #
 # Note on the GPU mode of the emulator:
-#   The host rendering mode of the Android emulator ("-gpu host") passes the Vulkan commands of the
-#   guest to the Vulkan driver of the host, whose gfxstream renderer was observed to terminate the
-#   whole emulator process without any diagnostics while the applications drawing a 3D scene were
-#   running, taking the device and the log of the application with it. The same applications run
-#   through the whole test with the software rendering mode ("-gpu swiftshader_indirect"), which
-#   also needs no GPU on the machine, so that it is the mode to start the emulator of a test run
-#   with:
+#   The emulator must be started in the host rendering mode ("-gpu host"), which passes the Vulkan
+#   commands of the guest to the Vulkan driver of the machine:
 #
-#     $ANDROID_HOME/emulator/emulator -avd <AVD> -gpu swiftshader_indirect -no-window \
-#                                     -no-snapshot -no-audio -no-boot-anim
+#     $ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim
+#
+#   The software rendering mode ("-gpu swiftshader_indirect") can not run Methane applications at
+#   all: its "Goldfish GFXStream (SwiftShader Device (Subzero))" physical device exposes no queue
+#   family with compute support, which Methane requires of every device, so that no suitable device
+#   is found and the application reports "Render Context Initialization Error" and renders nothing.
+#   The application keeps its process alive after that, which is why the error patterns below match
+#   the messages Methane reports itself.
 
 set -o pipefail
 
@@ -82,7 +83,13 @@ EXTRA_IGNORE_PATTERNS=()
 # Error patterns matched (as extended regular expressions) in the application log.
 # NOTE: patterns are matched by awk, so POSIX ERE syntax is used without GNU extensions.
 ERROR_PATTERNS=(
-    '^Error [A-Za-z]'                 # Methane Vulkan debug-utils messenger message of Error severity
+    '^Error [{A-Za-z]'                 # Methane Vulkan debug-utils messenger message of Error severity
+    # Message of Error type reported by Methane itself through Alert(), which is written to the log as
+    # "<title>: <information>" with a title of "<stage> Error" built by ExecuteWithErrorHandling(), for
+    # example "Render Context Initialization Error: ..." or "Application Rendering Error: ...". An Android
+    # application keeps its process and its event loop alive after such a failure instead of exiting, so
+    # that it is the only sign that the application has stopped rendering.
+    '^[A-Z][A-Za-z]*( [A-Za-z]+)* Error: '
     'Validation Error'                # Khronos validation layer direct output
     'VALIDATION.*ERROR'
     'validation fail'
@@ -113,7 +120,7 @@ ERROR_PATTERNS=(
 
 # Warning patterns are only reported, unless --fail-on-warnings is used.
 WARNING_PATTERNS=(
-    '^Warning [A-Za-z]'               # Methane Vulkan debug-utils messenger message of Warning severity
+    '^Warning [{A-Za-z]'               # Methane Vulkan debug-utils messenger message of Warning severity
     'Performance Warning'
     'WARNING:.*[Vv]alidation'
 )

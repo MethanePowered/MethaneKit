@@ -66,9 +66,12 @@ EXTRA_IGNORE_PATTERNS=()
 # Error patterns matched (as extended regular expressions) in the application output.
 # NOTE: patterns are matched by awk, so POSIX ERE syntax is used without GNU extensions.
 ERROR_PATTERNS=(
-    '^Error [A-Za-z]'                 # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
-    '^Corruption [A-Za-z]'            # Methane DirectX 12 debug message callback of Corruption severity
+    '^Error [{A-Za-z]'                 # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
+    '^Corruption [{A-Za-z]'            # Methane DirectX 12 debug message callback of Corruption severity
     'Validation Error'                # Khronos validation layer direct output
+    # Message of Error type reported by Methane itself through Alert(), written as "<title>: <information>"
+    # with a title of "<stage> Error" built by ExecuteWithErrorHandling(), e.g. "Application Rendering Error: ..."
+    '^[A-Z][A-Za-z]*( [A-Za-z]+)* Error: '
     'VALIDATION.*ERROR'
     'D3D12 ERROR'                     # DirectX 12 debug layer printed by debugger or debug output monitor
     'D3D12 CORRUPTION'
@@ -105,7 +108,7 @@ ERROR_PATTERNS=(
 
 # Warning patterns are only reported, unless --fail-on-warnings is used.
 WARNING_PATTERNS=(
-    '^Warning [A-Za-z]'               # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
+    '^Warning [{A-Za-z]'               # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
     'D3D12 WARNING'
     'DXGI WARNING'
     'Performance Warning'

@@ -133,15 +133,30 @@ one, and verifies that none of them exits early, crashes or writes a Vulkan erro
 Run `RunApplicationsTest.sh --help` for the options, including `--validation-layer-app`, which turns
 on the Khronos validation layers of a separately installed layer package for every tested application.
 
-Start the emulator of a test run in the software rendering mode:
+Start the emulator of a test run in the host rendering mode:
 
 ```console
-$ANDROID_HOME/emulator/emulator -avd <AVD> -gpu swiftshader_indirect -no-window \
-                                -no-snapshot -no-audio -no-boot-anim
+$ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim
 ```
 
-The host rendering mode (`-gpu host`) passes the Vulkan commands of the guest to the Vulkan driver of
-the machine, and its gfxstream renderer was observed to terminate the whole emulator process without
-any diagnostics while the applications drawing a 3D scene were running, taking the device and the log
-of the application with it. The very same applications run through the whole test in the software
-rendering mode, which also needs no GPU on the machine.
+The software rendering mode (`-gpu swiftshader_indirect`) can not run Methane applications at all:
+its `Goldfish GFXStream (SwiftShader Device (Subzero))` physical device exposes no queue family with
+compute support, which Methane requires of every device, so that no suitable device is found and the
+application reports a `Render Context Initialization Error` and renders nothing.
+
+Note that the gfxstream renderer of the host rendering mode was observed to terminate the whole
+emulator process without any diagnostics as soon as an application starts drawing a 3D scene, taking
+the device and the log of the application with it, while the applications themselves write no crash
+report of their own. Only [01-HelloTriangle](../../../Apps/01-HelloTriangle) ran through a whole test
+period on the `Medium_Phone_API_37.0` emulator image, so a physical device is the more dependable
+target for a full run.
+
+To check the Vulkan API use of the applications, enable the Khronos validation layers. Methane enables
+`VK_LAYER_KHRONOS_validation` by itself in a `Debug` build whenever the Vulkan loader reports it
+available, and reports its messages through the debug utils messenger to the Android log. The layer
+is not packaged in the APK of an application: download the `android-binaries` archive of a
+[Vulkan-ValidationLayers release](https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases)
+and either add `libVkLayer_khronos_validation.so` of the target ABI to the `lib/<abi>` directory of
+the APK, or install it as a layer package of its own and name that package with the
+`--validation-layer-app` option of the test script. The GPU debug layers settings the option sets
+apply to debuggable applications only, which is what a `Debug` build produces.
