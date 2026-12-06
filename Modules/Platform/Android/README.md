@@ -124,3 +124,24 @@ section of the build instructions for the NDK prerequisites, the CMake presets a
 libraries and packaged to a signed APK by
 [MethaneAndroidPackaging.cmake](../../../CMake/MethaneAndroidPackaging.cmake) with the `aapt2`,
 `zipalign` and `apksigner` tools of the Android SDK build-tools, again without Gradle.
+
+## Running applications in the emulator
+
+[Build/Android/CI/RunApplicationsTest.sh](../../../Build/Android/CI/RunApplicationsTest.sh) installs
+and runs every application built in a CMake build directory on a connected device or emulator one by
+one, and verifies that none of them exits early, crashes or writes a Vulkan error to the Android log.
+Run `RunApplicationsTest.sh --help` for the options, including `--validation-layer-app`, which turns
+on the Khronos validation layers of a separately installed layer package for every tested application.
+
+Start the emulator of a test run in the software rendering mode:
+
+```console
+$ANDROID_HOME/emulator/emulator -avd <AVD> -gpu swiftshader_indirect -no-window \
+                                -no-snapshot -no-audio -no-boot-anim
+```
+
+The host rendering mode (`-gpu host`) passes the Vulkan commands of the guest to the Vulkan driver of
+the machine, and its gfxstream renderer was observed to terminate the whole emulator process without
+any diagnostics while the applications drawing a 3D scene were running, taking the device and the log
+of the application with it. The very same applications run through the whole test in the software
+rendering mode, which also needs no GPU on the machine.

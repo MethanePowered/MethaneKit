@@ -458,6 +458,8 @@ resolve_app_executable() { # $1 - discovered application path
     fi
 }
 
+# NOTE: the selected path is returned through the standard output, so the messages printed by
+#       this function go to the standard error and do not end up in the captured result.
 select_app_by_config() { # $1 - app name, $2... - candidate paths of the same application
     local app_name="$1"
     shift
@@ -472,7 +474,7 @@ select_app_by_config() { # $1 - app name, $2... - candidate paths of the same ap
             esac
         done
         if [ -z "$selected" ]; then
-            print_verbose "No '$CONFIG_NAME' configuration binary found for $app_name, using the most recently built one."
+            print_verbose "No '$CONFIG_NAME' configuration binary found for $app_name, using the most recently built one." >&2
         fi
     fi
 
@@ -480,7 +482,7 @@ select_app_by_config() { # $1 - app name, $2... - candidate paths of the same ap
         # Multiple configurations are built in the same directory: take the most recent one
         selected=$(ls -td "${candidates[@]}" 2>/dev/null | head -n 1)
         if [ ${#candidates[@]} -gt 1 ]; then
-            print_verbose "Selected the most recently built binary of $app_name: $selected"
+            print_verbose "Selected the most recently built binary of $app_name: $selected" >&2
         fi
     fi
     echo "$selected"
