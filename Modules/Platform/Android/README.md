@@ -139,7 +139,9 @@ Start the emulator of a test run in the host rendering mode:
 $ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim
 ```
 
-The software rendering mode (`-gpu swiftshader_indirect`) is usable, but slow. Its
+The software rendering mode (`-gpu swiftshader_indirect`) runs the applications, but is no more
+dependable than the host one: they initialize Vulkan and render on it, far more slowly, and the
+emulator crash described below takes them down there too. Its
 `Goldfish GFXStream (SwiftShader Device (Subzero))` physical device exposes a single queue family,
 `{ Graphics | Compute | Transfer }` with a `queueCount` of 2, while the default
 [DeviceCaps](../../Graphics/RHI/Interface/Include/Methane/Graphics/RHI/IDevice.h) ask for one render,

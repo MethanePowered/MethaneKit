@@ -127,7 +127,7 @@ CommandQueue::CommandQueue(const Base::Context& context, Rhi::CommandListType co
     , m_vk_context(dynamic_cast<const IContext&>(context))
     , m_queue_family_index(family_reservation.GetFamilyIndex())
     , m_queue_index(family_reservation.ClaimQueueIndex())
-    , m_vk_queue_mutex_ptr(family_reservation.GetQueueMutex(m_queue_index))
+    , m_vk_queue_mutex(family_reservation.GetQueueMutex(m_queue_index))
     , m_vk_queue(device.GetNativeDevice().getQueue(m_queue_family_index, m_queue_index))
     , m_vk_supported_stage_flags(GetPipelineStageFlagsByQueueFlags(family_properties.queueFlags))
     , m_vk_supported_access_flags(GetAccessFlagsByQueueFlags(family_properties.queueFlags))

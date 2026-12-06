@@ -33,6 +33,7 @@ Vulkan implementation of the device interface.
 #include <vulkan/vulkan.hpp>
 #include <map>
 #include <mutex>
+#include <deque>
 
 namespace Methane::Graphics::Vulkan
 {
@@ -52,7 +53,7 @@ public:
     [[nodiscard]] bool                      HasFreeQueues() const;
     [[nodiscard]] bool                      IsQueueSharingEnabled() const noexcept { return m_is_queue_sharing_enabled; }
     [[nodiscard]] uint32_t                  ClaimQueueIndex() const;
-    [[nodiscard]] const Ptr<std::mutex>&    GetQueueMutex(uint32_t queue_index) const;
+    [[nodiscard]] std::mutex&               GetQueueMutex(uint32_t queue_index) const;
 
     void ReleaseQueueIndex(uint32_t queue_index) const;
     void IncrementQueuesCount(uint32_t extra_queues_count);
@@ -81,8 +82,11 @@ private:
     mutable uint32_t              m_next_shared_queue_index = 0U;
 
     // Submissions to one Vulkan queue have to be synchronized externally, which the command queues sharing
-    // it do with the mutex of its index, kept here because the reservation is what they have in common
-    std::vector<Ptr<std::mutex>> m_queue_mutex_ptrs;
+    // it do with the mutex of its index, kept here because the reservation is what they have in common and
+    // outlives every command queue using it. The deque is grown by IncrementQueuesCount() without moving
+    // the mutexes it holds, which a vector could not do and a mutex would not allow, so that the references
+    // taken by the command queues stay valid.
+    mutable std::deque<std::mutex> m_queue_mutexes;
 };
 
 class Device final

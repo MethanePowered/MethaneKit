@@ -161,14 +161,8 @@ QueueFamilyReservation::QueueFamilyReservation(uint32_t family_index, vk::QueueF
     , m_priorities(m_queues_count, 0.F)
     , m_free_indices({ { 0U, m_queues_count } })
     , m_shared_claims_counts(m_queues_count, 0U)
-{
-    META_FUNCTION_TASK();
-    m_queue_mutex_ptrs.reserve(m_queues_count);
-    for(uint32_t queue_index = 0U; queue_index < m_queues_count; ++queue_index)
-    {
-        m_queue_mutex_ptrs.emplace_back(std::make_shared<std::mutex>());
-    }
-}
+    , m_queue_mutexes(m_queues_count)
+{ }
 
 QueueFamilyReservation::~QueueFamilyReservation()
 {
@@ -215,11 +209,11 @@ uint32_t QueueFamilyReservation::ClaimQueueIndex() const
     return shared_queue_index;
 }
 
-const Ptr<std::mutex>& QueueFamilyReservation::GetQueueMutex(uint32_t queue_index) const
+std::mutex& QueueFamilyReservation::GetQueueMutex(uint32_t queue_index) const
 {
     META_FUNCTION_TASK();
-    META_CHECK_LESS_DESCR(queue_index, m_queue_mutex_ptrs.size(), "invalid queue index in reservation");
-    return m_queue_mutex_ptrs[queue_index];
+    META_CHECK_LESS_DESCR(queue_index, m_queue_mutexes.size(), "invalid queue index in reservation");
+    return m_queue_mutexes[queue_index];
 }
 
 void QueueFamilyReservation::ReleaseQueueIndex(uint32_t queue_index) const
@@ -252,9 +246,9 @@ void QueueFamilyReservation::IncrementQueuesCount(uint32_t extra_queues_count)
     m_queues_count += extra_queues_count;
     m_priorities.resize(m_queues_count, 0.F);
     m_shared_claims_counts.resize(m_queues_count, 0U);
-    while(m_queue_mutex_ptrs.size() < m_queues_count)
+    while(m_queue_mutexes.size() < m_queues_count)
     {
-        m_queue_mutex_ptrs.emplace_back(std::make_shared<std::mutex>());
+        m_queue_mutexes.emplace_back();
     }
 }
 

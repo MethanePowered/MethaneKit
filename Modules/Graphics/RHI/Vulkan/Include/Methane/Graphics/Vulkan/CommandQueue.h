@@ -87,7 +87,7 @@ public:
     // types, when the device has fewer queues than the device capabilities ask for (see Device.cpp), so
     // that every submission to it and every presentation on it is made under this mutex, which the Vulkan
     // specification requires of a queue used from more than one place. It is uncontended otherwise.
-    std::mutex& GetNativeQueueMutex() const noexcept    { return *m_vk_queue_mutex_ptr; }
+    std::mutex& GetNativeQueueMutex() const noexcept    { return m_vk_queue_mutex; }
 
     vk::PipelineStageFlags GetNativeSupportedStageFlags() const noexcept    { return m_vk_supported_stage_flags; }
     vk::AccessFlags        GetNativeSupportedAccessFlags() const noexcept   { return m_vk_supported_access_flags; }
@@ -111,7 +111,7 @@ private:
     const IContext&        m_vk_context;
     const uint32_t         m_queue_family_index;
     const uint32_t         m_queue_index;
-    const Ptr<std::mutex>  m_vk_queue_mutex_ptr;
+    std::mutex&            m_vk_queue_mutex;
     vk::Queue              m_vk_queue;
     vk::PipelineStageFlags m_vk_supported_stage_flags;
     vk::AccessFlags        m_vk_supported_access_flags;
