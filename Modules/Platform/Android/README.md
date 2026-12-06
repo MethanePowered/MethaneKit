@@ -139,10 +139,18 @@ Start the emulator of a test run in the host rendering mode:
 $ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim
 ```
 
-The software rendering mode (`-gpu swiftshader_indirect`) can not run Methane applications at all:
-its `Goldfish GFXStream (SwiftShader Device (Subzero))` physical device exposes no queue family with
-compute support, which Methane requires of every device, so that no suitable device is found and the
-application reports a `Render Context Initialization Error` and renders nothing.
+The software rendering mode (`-gpu swiftshader_indirect`) can not run Methane applications at all,
+for a reason which is Methane's own. Its `Goldfish GFXStream (SwiftShader Device (Subzero))` physical
+device exposes a single queue family, `{ Graphics | Compute | Transfer }` with a `queueCount` of 2,
+while the default [DeviceCaps](../../Graphics/RHI/Interface/Include/Methane/Graphics/RHI/IDevice.h) ask
+for one render, one transfer and one compute queue, and `Device::ReserveQueueFamily()` gives each of
+the three a queue slot of its own instead of sharing one, so that the third reservation finds no family
+with a free queue and the device is rejected as incompatible. No suitable device is left, and the
+application reports an error and renders nothing. The host rendering mode works only because gfxstream
+passes the queue families of the host GPU through — six of them for an NVIDIA GPU, with eight queues in
+the compute family alone. The Vulkan specification guarantees a queue family with graphics and compute
+support, but never more than one queue in it, so the same rejection is expected on physical devices
+which expose few queues.
 
 Note that the emulator itself crashes under the applications which render continuously. With emulator
 `37.3.10.0` and the `Medium_Phone_API_37.0` image, only
