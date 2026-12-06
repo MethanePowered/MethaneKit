@@ -139,18 +139,16 @@ Start the emulator of a test run in the host rendering mode:
 $ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim
 ```
 
-The software rendering mode (`-gpu swiftshader_indirect`) can not run Methane applications at all,
-for a reason which is Methane's own. Its `Goldfish GFXStream (SwiftShader Device (Subzero))` physical
-device exposes a single queue family, `{ Graphics | Compute | Transfer }` with a `queueCount` of 2,
-while the default [DeviceCaps](../../Graphics/RHI/Interface/Include/Methane/Graphics/RHI/IDevice.h) ask
-for one render, one transfer and one compute queue, and `Device::ReserveQueueFamily()` gives each of
-the three a queue slot of its own instead of sharing one, so that the third reservation finds no family
-with a free queue and the device is rejected as incompatible. No suitable device is left, and the
-application reports an error and renders nothing. The host rendering mode works only because gfxstream
-passes the queue families of the host GPU through — six of them for an NVIDIA GPU, with eight queues in
-the compute family alone. The Vulkan specification guarantees a queue family with graphics and compute
-support, but never more than one queue in it, so the same rejection is expected on physical devices
-which expose few queues.
+The software rendering mode (`-gpu swiftshader_indirect`) is usable, but slow. Its
+`Goldfish GFXStream (SwiftShader Device (Subzero))` physical device exposes a single queue family,
+`{ Graphics | Compute | Transfer }` with a `queueCount` of 2, while the default
+[DeviceCaps](../../Graphics/RHI/Interface/Include/Methane/Graphics/RHI/IDevice.h) ask for one render,
+one transfer and one compute queue. `Device::ReserveQueueFamily()` shares the queues of a family
+between the command list types when it has fewer of them than requested, which is what this device
+and the mobile GPUs exposing one queue family need, since the Vulkan specification guarantees a queue
+family with graphics and compute support but never more than one queue in it. The host rendering mode
+needs no sharing, because gfxstream passes the queue families of the host GPU through — six of them
+for an NVIDIA GPU, with eight queues in the compute family alone.
 
 Note that the emulator itself crashes under the applications which render continuously. With emulator
 `37.3.10.0` and the `Medium_Phone_API_37.0` image, only

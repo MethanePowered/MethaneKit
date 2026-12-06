@@ -45,6 +45,7 @@ Vulkan implementation of the render context interface.
 #include <ranges>
 #include <algorithm>
 #include <cassert>
+#include <mutex>
 
 namespace Methane::Graphics::Vulkan
 {
@@ -259,6 +260,7 @@ void RenderContext::Present()
     vk::Result present_result = vk::Result::eSuccess;
     try
     {
+        std::scoped_lock queue_guard(render_command_queue.GetNativeQueueMutex());
         present_result = render_command_queue.GetNativeQueue().presentKHR(present_info);
     }
     catch(const vk::OutOfDateKHRError&)
