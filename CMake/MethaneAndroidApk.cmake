@@ -39,6 +39,12 @@ Input variables:
     STRIP_TOOL      - path of the "llvm-strip" tool of the Android NDK used to remove the debug
                       information from the copy of the native library inside the package
 
+Optional input variables:
+    EXTRA_LIB_PATHS - paths of the additional libraries to add to the "lib/<abi>" directory of the
+                      package, separated by ";", for example the Khronos Vulkan validation layer.
+                      The Vulkan loader of Android enumerates the layers of a debuggable application
+                      from that directory, so that a layer packaged there needs no system settings.
+
 *****************************************************************************]]
 
 foreach(ARG_NAME APK_BASE_PATH APK_OUT_PATH APK_STAGE_DIR NATIVE_LIB_PATH ANDROID_ABI JAR_TOOL STRIP_TOOL)
@@ -80,6 +86,27 @@ execute_process(
 if (NOT APK_STRIP_RESULT EQUAL 0)
     message(FATAL_ERROR "Failed to strip the debug information from '${APK_NATIVE_LIB_PATH}' with '${STRIP_TOOL}': ${APK_STRIP_ERROR}")
 endif()
+
+# Add the additional libraries, which the Vulkan loader of Android enumerates
+# from the same directory as the native library of the application itself
+foreach(EXTRA_LIB_PATH IN LISTS EXTRA_LIB_PATHS)
+    if (NOT EXISTS "${EXTRA_LIB_PATH}")
+        message(FATAL_ERROR "Additional library '${EXTRA_LIB_PATH}' to add to the APK package does not exist")
+    endif()
+
+    file(COPY "${EXTRA_LIB_PATH}" DESTINATION "${APK_STAGE_DIR}/lib/${ANDROID_ABI}")
+
+    get_filename_component(EXTRA_LIB_NAME "${EXTRA_LIB_PATH}" NAME)
+    execute_process(
+        COMMAND "${STRIP_TOOL}" --strip-debug "${APK_STAGE_DIR}/lib/${ANDROID_ABI}/${EXTRA_LIB_NAME}"
+        RESULT_VARIABLE APK_EXTRA_STRIP_RESULT
+        ERROR_VARIABLE  APK_EXTRA_STRIP_ERROR
+    )
+
+    if (NOT APK_EXTRA_STRIP_RESULT EQUAL 0)
+        message(FATAL_ERROR "Failed to strip the debug information from '${EXTRA_LIB_NAME}' with '${STRIP_TOOL}': ${APK_EXTRA_STRIP_ERROR}")
+    endif()
+endforeach()
 
 # Collect top level entries of the package, which are added to the zip relative
 # to the staging directory selected with the "-C" option of the "jar" tool below

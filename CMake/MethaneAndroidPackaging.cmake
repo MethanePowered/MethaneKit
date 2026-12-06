@@ -323,6 +323,11 @@ function(add_methane_android_package)
                 "-DAPK_STAGE_DIR=${APK_CONFIG_DIR}/Stage"
                 "-DNATIVE_LIB_PATH=$<TARGET_FILE:${APK_TARGET}>"
                 "-DANDROID_ABI=${ANDROID_ABI}"
+                # NOTE: Methane enables the Khronos validation layer by itself whenever the Vulkan loader
+                #       reports it available, which it does for a layer packaged in the APK of a debuggable
+                #       application, and only a build with no NDEBUG defined asks for it, so that the layer
+                #       is added to the package of the Debug configuration alone.
+                "-DEXTRA_LIB_PATHS=$<$<CONFIG:Debug>:${METHANE_ANDROID_VALIDATION_LAYER_LIB_PATH}>"
                 "-DJAR_TOOL=${METHANE_JAR}"
                 "-DSTRIP_TOOL=${CMAKE_STRIP}"
                 -P "${METHANE_KIT_SOURCE_DIR}/CMake/MethaneAndroidApk.cmake"

@@ -144,19 +144,45 @@ its `Goldfish GFXStream (SwiftShader Device (Subzero))` physical device exposes 
 compute support, which Methane requires of every device, so that no suitable device is found and the
 application reports a `Render Context Initialization Error` and renders nothing.
 
-Note that the gfxstream renderer of the host rendering mode was observed to terminate the whole
-emulator process without any diagnostics as soon as an application starts drawing a 3D scene, taking
-the device and the log of the application with it, while the applications themselves write no crash
-report of their own. Only [01-HelloTriangle](../../../Apps/01-HelloTriangle) ran through a whole test
-period on the `Medium_Phone_API_37.0` emulator image, so a physical device is the more dependable
-target for a full run.
+Note that the emulator itself crashes under the applications which render continuously. With emulator
+`37.3.10.0` and the `Medium_Phone_API_37.0` image, only
+[01-HelloTriangle](../../../Apps/01-HelloTriangle) — the one tutorial with no animations — ran through
+a whole test period; every other application took the whole emulator process down with it within a few
+seconds, leaving no device and no crash report. The fault is in the emulator, not in the applications:
+running the emulator under a debugger catches the segmentation fault in its own host renderer thread,
 
-To check the Vulkan API use of the applications, enable the Khronos validation layers. Methane enables
-`VK_LAYER_KHRONOS_validation` by itself in a `Debug` build whenever the Vulkan loader reports it
-available, and reports its messages through the debug utils messenger to the Android log. The layer
-is not packaged in the APK of an application: download the `android-binaries` archive of a
+```
+Thread "RenderThread" received signal SIGSEGV, Segmentation fault.
+#0  0x00007fffd522aaa4 in ?? () from <sdk>/emulator/lib64/libgfxstream_backend.so
+#3  gfxstream::host::RenderThread::main() () from <sdk>/emulator/lib64/libgfxstream_backend.so
+#4  gfxstream::base::Thread::thread_main(void*) () from <sdk>/emulator/lib64/libgfxstream_backend.so
+```
+
+while the applications write no native crash report of their own, the Khronos validation layers running
+inside them report nothing, and the same layers loaded into the emulator process report nothing about
+the Vulkan commands gfxstream forwards to the host. It reproduces on both an NVIDIA and an AMD host GPU
+and is not avoided by `-feature -VulkanQueueSubmitWithCommands`. So a physical device is the dependable
+target for a full run, and the emulator is useful mostly for start-up, surface and validation checks.
+
+To check the Vulkan API use of the applications, configure with
+`METHANE_ANDROID_VALIDATION_LAYERS_ENABLED=ON`, which downloads the `android-binaries` archive of a
 [Vulkan-ValidationLayers release](https://github.com/KhronosGroup/Vulkan-ValidationLayers/releases)
-and either add `libVkLayer_khronos_validation.so` of the target ABI to the `lib/<abi>` directory of
-the APK, or install it as a layer package of its own and name that package with the
-`--validation-layer-app` option of the test script. The GPU debug layers settings the option sets
-apply to debuggable applications only, which is what a `Debug` build produces.
+and adds `libVkLayer_khronos_validation.so` of the target ABI to the `lib/<abi>` directory of every
+`Debug` APK package, next to the native library of the application itself:
+
+```console
+cmake --preset Ninja-And-Sim-VK-Default -DMETHANE_ANDROID_VALIDATION_LAYERS_ENABLED=ON
+cmake --build --preset Ninja-And-Sim-VK-Debug
+```
+
+The Vulkan loader of Android enumerates the layers of a debuggable application from that directory,
+and Methane enables `VK_LAYER_KHRONOS_validation` by itself whenever the loader reports it available,
+reporting its messages through the debug utils messenger to the Android log, so that no system setting
+and no layer package of its own are needed. Neither the NDK nor the SDK ships the layer for Android;
+set `METHANE_ANDROID_VALIDATION_LAYERS_DIR` to use an already downloaded copy, and
+`METHANE_ANDROID_VALIDATION_LAYERS_VERSION` to pick another release. The layer is added to the `Debug`
+packages alone, because only a build with no `NDEBUG` defined asks the loader for it.
+
+Alternatively, name a separately installed layer package with the `--validation-layer-app` option of
+the test script, which turns the layers on through the GPU debug layers settings of the system. Those
+settings apply to debuggable applications only, which is what a `Debug` build produces.

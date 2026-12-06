@@ -48,6 +48,12 @@ if(ANDROID)
     # Android Native App Glue provides the Native Activity entry point and event loop,
     # so that no Java code or Gradle project is required to run Methane Kit applications
     include(AndroidNativeAppGlue)
+
+    if(METHANE_ANDROID_VALIDATION_LAYERS_ENABLED)
+        # Khronos Vulkan validation layers are packaged to the APK of the Debug configuration,
+        # which is the only way to run them in an application on a production Android build
+        include(VulkanValidationLayersBinary)
+    endif()
 endif()
 
 if(METHANE_TRACY_PROFILING_ENABLED)
