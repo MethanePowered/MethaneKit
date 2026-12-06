@@ -16,8 +16,8 @@ limitations under the License.
 
 *******************************************************************************
 
-FILE: Methane/Data/Timer.hpp
-Basic animation timer for measuring elapsed time since start.
+FILE: Methane/Timer.hpp
+Basic timer for measuring elapsed time since its start time.
 
 ******************************************************************************/
 
@@ -28,6 +28,7 @@ Basic animation timer for measuring elapsed time since start.
 namespace Methane
 {
 
+/// Measures elapsed time from a start time that can be reset or offset.
 class Timer
 {
 public:
@@ -37,28 +38,41 @@ public:
 
     Timer() = default;
 
+    /// Returns the current start time used for elapsed-time calculations.
     [[nodiscard]] TimePoint    GetStartTime() const noexcept       { return m_start_time; }
+
+    /// Returns the duration between the start time and the current clock time.
     [[nodiscard]] TimeDuration GetElapsedDuration() const noexcept { return Clock::now() - m_start_time; }
+
+    /// Returns elapsed seconds as an unsigned 32-bit integer.
     [[nodiscard]] uint32_t     GetElapsedSecondsU() const noexcept { return GetElapsedSeconds<uint32_t>(); }
+
+    /// Returns elapsed seconds as a double-precision floating-point value.
     [[nodiscard]] double       GetElapsedSecondsD() const noexcept { return GetElapsedSeconds<double>(); }
+
+    /// Returns elapsed seconds as a single-precision floating-point value.
     [[nodiscard]] float        GetElapsedSecondsF() const noexcept { return GetElapsedSeconds<float>(); }
 
+    /// Returns elapsed seconds converted to the requested arithmetic type.
     template<typename T>
     [[nodiscard]] T GetElapsedSeconds() const noexcept
     {
         return std::chrono::duration_cast<std::chrono::duration<T>>(GetElapsedDuration()).count();
     }
 
+    /// Resets the start time to the current clock time.
     void Reset() noexcept
     {
         Reset(Clock::now());
     }
 
+    /// Resets the timer so that the given duration has elapsed at the current time.
     void Reset(TimeDuration duration) noexcept
     {
         Reset(Clock::now() - duration);
     }
 
+    /// Resets the timer so that the given number of seconds has elapsed.
     template<typename T> requires std::is_arithmetic_v<T>
     void ResetToSeconds(T seconds) noexcept
     {
@@ -66,6 +80,7 @@ public:
     }
 
 protected:
+    /// Sets the start time directly.
     void Reset(TimePoint time_point)
     {
         m_start_time = time_point;
