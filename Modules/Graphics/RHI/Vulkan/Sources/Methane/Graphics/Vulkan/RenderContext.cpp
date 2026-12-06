@@ -527,6 +527,27 @@ vk::SurfaceTransformFlagBitsKHR RenderContext::ChooseSwapPreTransform(const vk::
     return surface_caps.currentTransform;
 }
 
+vk::CompositeAlphaFlagBitsKHR RenderContext::ChooseSwapCompositeAlpha(const vk::SurfaceCapabilitiesKHR& surface_caps)
+{
+    META_FUNCTION_TASK();
+
+    // NOTE: the composite alpha of a swapchain tells the presentation engine how to blend the presented
+    //       content with the rest of the content of the window system. Methane presents opaque frames, so
+    //       that the opaque mode is requested whenever the surface supports it, which every desktop window
+    //       surface does. The window surface of Android supports the inherit mode alone, which leaves the
+    //       blending to the window system, where the Native Activity window is opaque anyway, so that the
+    //       first supported mode is requested as a fallback instead of the unsupported opaque one.
+    using enum vk::CompositeAlphaFlagBitsKHR;
+    for (const vk::CompositeAlphaFlagBitsKHR composite_alpha : { eOpaque, eInherit, ePreMultiplied, ePostMultiplied })
+    {
+        if (surface_caps.supportedCompositeAlpha & composite_alpha)
+            return composite_alpha;
+    }
+
+    META_UNEXPECTED_RETURN_DESCR(static_cast<uint32_t>(surface_caps.supportedCompositeAlpha),
+                                 eOpaque, "window surface supports no known composite alpha mode");
+}
+
 RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::PresentModeKHR> forced_present_mode_opt) const
 {
     META_FUNCTION_TASK();
@@ -563,7 +584,7 @@ RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::Pres
                 vk::ImageUsageFlagBits::eColorAttachment,
                 vk::SharingMode::eExclusive, 0, nullptr,
                 ChooseSwapPreTransform(swap_chain_support.capabilities),
-                vk::CompositeAlphaFlagBitsKHR::eOpaque,
+                ChooseSwapCompositeAlpha(swap_chain_support.capabilities),
                 swap_present_mode,
                 true
             )

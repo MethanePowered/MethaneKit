@@ -65,7 +65,12 @@ namespace Methane::Platform::Android
 namespace pin = Methane::Platform::Input;
 
 // Density of the "medium" screen used as a base of the content scaling factor calculation
-static constexpr int32_t g_default_display_density = ACONFIGURATION_DENSITY_DEFAULT; // 160 dpi
+// NOTE: ACONFIGURATION_DENSITY_DEFAULT is 0 and not the 160 dpi of the density-independent pixel,
+//       which is ACONFIGURATION_DENSITY_MEDIUM: dividing by the former gave an infinite content
+//       scaling factor, which made every conversion between dots and pixels of the user interface
+//       degenerate, so that the heads-up display and the badge were laid out with a zero size and
+//       an origin of INT32_MIN and the viewport of their render commands was rejected by Vulkan.
+static constexpr int32_t g_default_display_density = ACONFIGURATION_DENSITY_MEDIUM; // 160 dpi
 
 // Number of attempts to re-apply the application view size which is required to continue rendering,
 // counted per streak of failing resizes, see App::IsWindowResizeRequired() for the details
