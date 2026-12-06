@@ -212,6 +212,11 @@ uint32_t QueueFamilyReservation::ClaimQueueIndex() const
 std::mutex& QueueFamilyReservation::GetQueueMutex(uint32_t queue_index) const
 {
     META_FUNCTION_TASK();
+
+    // The deque of the queue mutexes is guarded by the same mutex as the free indices, because
+    // IncrementQueuesCount() appends to it. Only the lookup is guarded: the mutex it returns is
+    // locked by the caller afterwards, and the deque keeps the references to its elements valid.
+    std::scoped_lock lock_guard(m_free_indices_mutex);
     META_CHECK_LESS_DESCR(queue_index, m_queue_mutexes.size(), "invalid queue index in reservation");
     return m_queue_mutexes[queue_index];
 }

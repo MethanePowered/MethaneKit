@@ -85,7 +85,8 @@ private:
     // it do with the mutex of its index, kept here because the reservation is what they have in common and
     // outlives every command queue using it. The deque is grown by IncrementQueuesCount() without moving
     // the mutexes it holds, which a vector could not do and a mutex would not allow, so that the references
-    // taken by the command queues stay valid.
+    // taken by the command queues stay valid. It is guarded by m_free_indices_mutex, like the free
+    // indices which are claimed and released together with these mutexes.
     mutable std::deque<std::mutex> m_queue_mutexes;
 };
 
