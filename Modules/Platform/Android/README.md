@@ -161,8 +161,10 @@ Thread "RenderThread" received signal SIGSEGV, Segmentation fault.
 while the applications write no native crash report of their own, the Khronos validation layers running
 inside them report nothing, and the same layers loaded into the emulator process report nothing about
 the Vulkan commands gfxstream forwards to the host. It reproduces on both an NVIDIA and an AMD host GPU
-and is not avoided by `-feature -VulkanQueueSubmitWithCommands`. So a physical device is the dependable
-target for a full run, and the emulator is useful mostly for start-up, surface and validation checks.
+and is not avoided by `-feature -VulkanQueueSubmitWithCommands`. It is reported upstream as
+[google/gfxstream#255](https://github.com/google/gfxstream/issues/255). So a physical device is the
+dependable target for a full run, and the emulator is useful mostly for start-up, surface and
+validation checks.
 
 To check the Vulkan API use of the applications, configure with
 `METHANE_ANDROID_VALIDATION_LAYERS_ENABLED=ON`, which downloads the `android-binaries` archive of a
