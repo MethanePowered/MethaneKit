@@ -10,17 +10,18 @@ set(METHANE_VERSION_BUILD 0 CACHE STRING "Methane build version")
 # Vulkan 1.1 instance, which is created by the Vulkan RHI implementation, is available since Android 9 (API 28)
 set(METHANE_ANDROID_MIN_API_LEVEL 28)
 
-# Define CMake languages list
-list(APPEND METHANE_LANGUAGES CXX C)
-if(APPLE)
-    list(APPEND METHANE_LANGUAGES OBJCXX)
-endif()
-
 project(METHANE_KIT
         VERSION ${METHANE_VERSION_MAJOR}.${METHANE_VERSION_MINOR}.${METHANE_VERSION_PATCH}.${METHANE_VERSION_BUILD}
         DESCRIPTION "Modern 3D graphics made simple with C++17 cross-platform framework and rendering abstraction API on top of DirectX 12, Metal & Vulkan"
         HOMEPAGE_URL "https://github.com/MethanePowered/MethaneKit"
-        LANGUAGES ${METHANE_LANGUAGES})
+        LANGUAGES CXX C)
+
+# Objective-C++ is enabled only after the project() call, which loads the toolchain file:
+# before it CMake 4 sets APPLE by the host system, so it would be enabled on an Apple host
+# also for cross-compilation to other platforms like Android, where the compiler has no Objective-C++ target
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
 
 if (POLICY CMP0077)
     # CMake option honors normal variables

@@ -51,9 +51,11 @@
   ```console
   sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34"
   ```
-  - Java Development Kit (JDK) with `keytool` and `jar` available in `PATH` or in `JAVA_HOME`,
-    which are required to generate the debug signing key store and to zip the APK package,
-    along with the `apksigner` tool from the Android SDK build tools which also runs on Java.
+  - Java Development Kit (JDK) with `java`, `keytool` and `jar` tools, which are required to generate
+    the debug signing key store, to zip the APK package and to run the `apksigner` tool from the Android SDK
+    build tools. The JDK is looked up in `JAVA_HOME`, then on MacOS with `/usr/libexec/java_home`,
+    then in the Java runtime bundled with Android Studio, and finally in `PATH` (except on MacOS,
+    where `/usr/bin/java` is only a stub when no JDK is installed).
     APK packaging is disabled with a warning when any of these tools is missing.
   - Android 9 (API level 28) or later device or emulator with Vulkan 1.1 support
   

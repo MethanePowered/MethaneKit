@@ -759,8 +759,10 @@ run_application() { # $1 - app name, $2 - package path, $3 - package id
         # Every build tree generates a debug key store of its own, so a package which is already
         # installed from another build tree is signed with another key and can not be replaced:
         # it is uninstalled and the installation is repeated instead of failing the test.
-        if echo "$install_output" | grep -q 'INSTALL_FAILED_UPDATE_INCOMPATIBLE'; then
-            print_verbose "Package $package_id is installed with another signature, uninstalling it."
+        # The same is done for a package installed with a higher version code, like the one built by CI
+        # with its build number, which "-d" can not downgrade unless the installed package is debuggable.
+        if echo "$install_output" | grep -qE 'INSTALL_FAILED_UPDATE_INCOMPATIBLE|INSTALL_FAILED_VERSION_DOWNGRADE'; then
+            print_verbose "Package $package_id is installed with another signature or a higher version, uninstalling it."
             adb_run uninstall "$package_id" >/dev/null 2>&1
             install_output=$(adb_run install "$apk_path" 2>&1) || true
         fi

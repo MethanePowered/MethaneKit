@@ -98,10 +98,71 @@ function(get_android_platform_jar ANDROID_SDK_DIR OUT_PLATFORM_JAR)
     set(${OUT_PLATFORM_JAR} "" PARENT_SCOPE)
 endfunction()
 
+# Returns the "bin" directory of the Java Development Kit, which runs the "jar", "keytool" and "apksigner"
+# tools used for APK packaging, looking for it in the following order:
+#   1. JAVA_HOME environment variable;
+#   2. "/usr/libexec/java_home" on MacOS, which reports the installed JDK;
+#   3. Java runtime bundled with Android Studio, which is often the only JDK on the Android developer host.
+# An empty result means that the Java tools should be looked up in PATH. On MacOS the PATH lookup is
+# not done: "/usr/bin/java", "/usr/bin/jar" and "/usr/bin/keytool" are always present there, but they
+# are only stubs which fail with "Unable to locate a Java Runtime" error when no JDK is installed.
+function(get_java_bin_dir OUT_JAVA_BIN_DIR)
+    set(JAVA_HOME_DIRS "$ENV{JAVA_HOME}")
+
+    if (CMAKE_HOST_APPLE AND EXISTS "/usr/libexec/java_home")
+        execute_process(
+            COMMAND "/usr/libexec/java_home"
+            RESULT_VARIABLE JAVA_HOME_RESULT
+            OUTPUT_VARIABLE JAVA_HOME_OUTPUT
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            ERROR_QUIET
+        )
+        if (JAVA_HOME_RESULT EQUAL 0)
+            list(APPEND JAVA_HOME_DIRS "${JAVA_HOME_OUTPUT}")
+        endif()
+    endif()
+
+    if (CMAKE_HOST_APPLE)
+        list(APPEND JAVA_HOME_DIRS
+            "/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+            "$ENV{HOME}/Applications/Android Studio.app/Contents/jbr/Contents/Home")
+    elseif (CMAKE_HOST_WIN32)
+        list(APPEND JAVA_HOME_DIRS
+            "$ENV{ProgramFiles}/Android/Android Studio/jbr"
+            "$ENV{LOCALAPPDATA}/Programs/Android Studio/jbr")
+    else()
+        list(APPEND JAVA_HOME_DIRS
+            "/opt/android-studio/jbr"
+            "/usr/local/android-studio/jbr"
+            "$ENV{HOME}/android-studio/jbr")
+    endif()
+
+    foreach(JAVA_HOME_DIR ${JAVA_HOME_DIRS})
+        if (JAVA_HOME_DIR AND (EXISTS "${JAVA_HOME_DIR}/bin/java" OR EXISTS "${JAVA_HOME_DIR}/bin/java.exe"))
+            set(${OUT_JAVA_BIN_DIR} "${JAVA_HOME_DIR}/bin" PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
+
+    set(${OUT_JAVA_BIN_DIR} "" PARENT_SCOPE)
+endfunction()
+
+# Finds the Java Development Kit tool by name, storing its path to the cache variable OUT_VAR
+function(find_java_tool OUT_VAR JAVA_BIN_DIR TOOL_NAME)
+    # NOTE: the tool is looked up again on each configure run, so that a tool found before,
+    #       like the MacOS stub in "/usr/bin", is not kept in the cache after a JDK is installed
+    unset(${OUT_VAR} CACHE)
+    if (JAVA_BIN_DIR)
+        find_program(${OUT_VAR} NAMES ${TOOL_NAME} PATHS "${JAVA_BIN_DIR}" NO_DEFAULT_PATH)
+    elseif (NOT CMAKE_HOST_APPLE)
+        find_program(${OUT_VAR} NAMES ${TOOL_NAME})
+    endif()
+endfunction()
+
 # Finds the Android SDK tools required for APK packaging and sets the following variables
 # in the parent scope, leaving METHANE_ANDROID_PACKAGING_FOUND false when any of them is missing:
-#   METHANE_ANDROID_PACKAGING_FOUND, METHANE_AAPT2, METHANE_ZIPALIGN, METHANE_APKSIGNER,
-#   METHANE_JAR, METHANE_ANDROID_JAR
+#   METHANE_ANDROID_PACKAGING_FOUND, METHANE_AAPT2, METHANE_ZIPALIGN, METHANE_APKSIGNER_JAR,
+#   METHANE_JAVA, METHANE_JAR, METHANE_KEYTOOL, METHANE_ANDROID_JAR
 function(find_android_packaging_tools)
     set(METHANE_ANDROID_PACKAGING_FOUND FALSE PARENT_SCOPE)
 
@@ -129,20 +190,31 @@ function(find_android_packaging_tools)
 
     find_program(METHANE_AAPT2 NAMES aapt2 PATHS "${ANDROID_BUILD_TOOLS_DIR}" NO_DEFAULT_PATH)
     find_program(METHANE_ZIPALIGN NAMES zipalign PATHS "${ANDROID_BUILD_TOOLS_DIR}" NO_DEFAULT_PATH)
-    find_program(METHANE_APKSIGNER NAMES apksigner apksigner.bat PATHS "${ANDROID_BUILD_TOOLS_DIR}" NO_DEFAULT_PATH)
+    # NOTE: apksigner is run from its JAR with the "java" tool found below instead of its launcher script,
+    #       which runs "java" from PATH and so fails when the JDK is not in PATH, like the Android Studio one.
+    #       It is not looked up with find_file(), which the Android NDK toolchain re-roots to the NDK sysroot.
+    set(APKSIGNER_JAR "${ANDROID_BUILD_TOOLS_DIR}/lib/apksigner.jar")
+    if (EXISTS "${APKSIGNER_JAR}")
+        set(METHANE_APKSIGNER_JAR "${APKSIGNER_JAR}" CACHE INTERNAL "Path of the apksigner JAR of the Android SDK build tools")
+    else()
+        unset(METHANE_APKSIGNER_JAR CACHE)
+    endif()
 
-    if (NOT METHANE_AAPT2 OR NOT METHANE_ZIPALIGN OR NOT METHANE_APKSIGNER)
-        message(WARNING "METHANE Android APK packaging is disabled: aapt2, zipalign or apksigner was not found "
+    if (NOT METHANE_AAPT2 OR NOT METHANE_ZIPALIGN OR NOT METHANE_APKSIGNER_JAR)
+        message(WARNING "METHANE Android APK packaging is disabled: aapt2, zipalign or apksigner.jar was not found "
                         "in '${ANDROID_BUILD_TOOLS_DIR}'")
         return()
     endif()
 
     # The Java Development Kit is required by apksigner and keytool anyway, and its "jar" tool is the only
     # one available everywhere which can zip the package with uncompressed entries (see MethaneAndroidApk.cmake)
-    find_program(METHANE_JAR NAMES jar HINTS "$ENV{JAVA_HOME}/bin")
-    if (NOT METHANE_JAR)
-        message(WARNING "METHANE Android APK packaging is disabled: 'jar' from the Java Development Kit "
-                        "was not found in PATH or in JAVA_HOME")
+    get_java_bin_dir(JAVA_BIN_DIR)
+    find_java_tool(METHANE_JAVA    "${JAVA_BIN_DIR}" java)
+    find_java_tool(METHANE_JAR     "${JAVA_BIN_DIR}" jar)
+    find_java_tool(METHANE_KEYTOOL "${JAVA_BIN_DIR}" keytool)
+    if (NOT METHANE_JAVA OR NOT METHANE_JAR)
+        message(WARNING "METHANE Android APK packaging is disabled: 'java' and 'jar' tools of the Java Development Kit "
+                        "were not found in JAVA_HOME, Android Studio or PATH")
         return()
     endif()
 
@@ -152,6 +224,8 @@ function(find_android_packaging_tools)
 
     message(STATUS "METHANE Android SDK build tools.................. ${ANDROID_BUILD_TOOLS_DIR}")
     message(STATUS "METHANE Android platform JAR..................... ${ANDROID_JAR}")
+    get_filename_component(JAVA_TOOLS_DIR "${METHANE_JAVA}" DIRECTORY)
+    message(STATUS "METHANE Java Development Kit tools............... ${JAVA_TOOLS_DIR}")
 endfunction()
 
 # Returns the key store used to sign APK packages, generating a debug key store
@@ -182,10 +256,9 @@ function(get_android_keystore OUT_KEYSTORE)
     # Generate a debug key store in the build directory, the same way as Android Studio does it
     set(GENERATED_KEYSTORE "${CMAKE_BINARY_DIR}/Android/debug.keystore")
     if (NOT EXISTS "${GENERATED_KEYSTORE}")
-        find_program(METHANE_KEYTOOL NAMES keytool HINTS "$ENV{JAVA_HOME}/bin")
         if (NOT METHANE_KEYTOOL)
             message(WARNING "METHANE Android APK signing key store was not found and can not be generated: "
-                            "'keytool' from the Java Development Kit was not found in PATH or in JAVA_HOME")
+                            "'keytool' of the Java Development Kit was not found in JAVA_HOME, Android Studio or PATH")
             set(${OUT_KEYSTORE} "" PARENT_SCOPE)
             return()
         endif()
@@ -334,7 +407,7 @@ function(add_methane_android_package)
         # 3. Align the package entries, which is required before signing
         COMMAND "${METHANE_ZIPALIGN}" -f 4 "${APK_UNALIGNED_PATH}" "${APK_ALIGNED_PATH}"
         # 4. Sign the package, otherwise it can not be installed on the device
-        COMMAND "${METHANE_APKSIGNER}" sign
+        COMMAND "${METHANE_JAVA}" -jar "${METHANE_APKSIGNER_JAR}" sign
                 --ks "${APK_KEYSTORE}"
                 --ks-pass "pass:${METHANE_ANDROID_KEYSTORE_PASS}"
                 --ks-key-alias "${METHANE_ANDROID_KEY_ALIAS}"
