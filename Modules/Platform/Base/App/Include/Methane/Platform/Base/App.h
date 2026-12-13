@@ -103,6 +103,12 @@ protected:
     void Deinitialize() { m_initialized = false; }
     bool IsResizeRequiredToRender() const noexcept { return m_is_resize_required_to_render; }
 
+    // Discards the stored frame size, so that the next Resize() call is carried out down to the
+    // graphics render context even when the frame size has not changed. Resize() stores the frame
+    // size before the render context is resized, which is why re-applying a resize that has failed
+    // would otherwise be skipped as a no-op, leaving the render context unresized.
+    void DiscardFrameSize() noexcept { m_frame_size = {}; }
+
     bool HasDeferredMessage() const noexcept { return !!m_deferred_message_ptr; }
     const Message& GetDeferredMessage() const;
     void ResetDeferredMessage() noexcept { m_deferred_message_ptr.reset(); }
@@ -112,9 +118,6 @@ protected:
     {
         return static_cast<ScalarType>(scaled_size < 1.F ? scaled_size * static_cast<float>(full_size) : scaled_size);
     }
-
-private:
-    bool UpdateAndRender();
 
     template<typename ObjectType, typename FuncType, typename... ArgTypes>
     bool ExecuteWithErrorHandling(std::string_view stage_name, bool is_error_deferred, ObjectType& obj, FuncType&& func_ptr, ArgTypes&&... args)
@@ -146,6 +149,9 @@ private:
 #endif
         return true;
     }
+
+private:
+    bool UpdateAndRender();
 
     Settings        m_settings;
     Data::FrameRect m_window_bounds;

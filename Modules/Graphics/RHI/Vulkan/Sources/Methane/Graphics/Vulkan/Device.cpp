@@ -37,6 +37,7 @@ Vulkan implementation of the device interface.
 #include <vector>
 #include <sstream>
 #include <ranges>
+#include <algorithm>
 #include <cassert>
 #include <cstring>
 #include <string_view>
@@ -159,6 +160,8 @@ QueueFamilyReservation::QueueFamilyReservation(uint32_t family_index, vk::QueueF
     , m_can_present_to_window(can_present_to_window)
     , m_priorities(m_queues_count, 0.F)
     , m_free_indices({ { 0U, m_queues_count } })
+    , m_shared_claims_counts(m_queues_count, 0U)
+    , m_queue_mutexes(m_queues_count)
 { }
 
 QueueFamilyReservation::~QueueFamilyReservation()
@@ -186,13 +189,36 @@ uint32_t QueueFamilyReservation::ClaimQueueIndex() const
 {
     META_FUNCTION_TASK();
     std::scoped_lock lock_guard(m_free_indices_mutex);
-    if (m_free_indices.IsEmpty())
+    if (!m_free_indices.IsEmpty())
+    {
+        const uint32_t free_queue_index = m_free_indices.begin()->GetStart();
+        m_free_indices.Remove({ free_queue_index, free_queue_index + 1});
+        return free_queue_index;
+    }
+
+    // NOTE: when queue sharing is enabled, the queues of this reservation are handed out again instead of
+    //       failing, so that a device with fewer queues than the capabilities ask for is still usable. The
+    //       command queues sharing one Vulkan queue serialize their submissions with its mutex.
+    if (!m_is_queue_sharing_enabled)
         throw EmptyArgumentException<Data::RangeSet<uint32_t>>(std::source_location::current(), "m_free_indices",
                                                                "device queue family has no free queues in reservation");
 
-    const uint32_t free_queue_index = m_free_indices.begin()->GetStart();
-    m_free_indices.Remove({ free_queue_index, free_queue_index + 1});
-    return free_queue_index;
+    const uint32_t shared_queue_index = m_next_shared_queue_index;
+    m_next_shared_queue_index = (m_next_shared_queue_index + 1U) % m_queues_count;
+    m_shared_claims_counts[shared_queue_index]++;
+    return shared_queue_index;
+}
+
+std::mutex& QueueFamilyReservation::GetQueueMutex(uint32_t queue_index) const
+{
+    META_FUNCTION_TASK();
+
+    // The deque of the queue mutexes is guarded by the same mutex as the free indices, because
+    // IncrementQueuesCount() appends to it. Only the lookup is guarded: the mutex it returns is
+    // locked by the caller afterwards, and the deque keeps the references to its elements valid.
+    std::scoped_lock lock_guard(m_free_indices_mutex);
+    META_CHECK_LESS_DESCR(queue_index, m_queue_mutexes.size(), "invalid queue index in reservation");
+    return m_queue_mutexes[queue_index];
 }
 
 void QueueFamilyReservation::ReleaseQueueIndex(uint32_t queue_index) const
@@ -200,6 +226,17 @@ void QueueFamilyReservation::ReleaseQueueIndex(uint32_t queue_index) const
     META_FUNCTION_TASK();
     META_CHECK_LESS(queue_index, m_queues_count);
     std::scoped_lock lock_guard(m_free_indices_mutex);
+
+    // A shared claim of the queue is released before the free one, so that the index returns to the free
+    // indices with the last release and the reservation ends up with all of its queues free, whatever the
+    // order in which the command queues sharing the index are destroyed
+    if (uint32_t& shared_claims_count = m_shared_claims_counts[queue_index];
+        shared_claims_count)
+    {
+        shared_claims_count--;
+        return;
+    }
+
     m_free_indices.Add({ queue_index, queue_index + 1});
 }
 
@@ -213,6 +250,11 @@ void QueueFamilyReservation::IncrementQueuesCount(uint32_t extra_queues_count)
     m_free_indices.Add({m_queues_count, m_queues_count + extra_queues_count});
     m_queues_count += extra_queues_count;
     m_priorities.resize(m_queues_count, 0.F);
+    m_shared_claims_counts.resize(m_queues_count, 0U);
+    while(m_queue_mutexes.size() < m_queues_count)
+    {
+        m_queue_mutexes.emplace_back();
+    }
 }
 
 Device::Device(const vk::PhysicalDevice& vk_physical_device, const vk::SurfaceKHR& vk_surface, const Capabilities& capabilities)
@@ -407,8 +449,25 @@ void Device::ReserveQueueFamily(Rhi::CommandListType cmd_list_type, uint32_t que
         return;
 
     const vk::QueueFlags queue_flags = GetQueueFlagsByType(cmd_list_type);
-    const std::optional<uint32_t> vk_queue_family_index = FindQueueFamily(m_vk_queue_family_properties, queue_flags, queues_count,
-                                                                          reserved_queues_count_per_family, m_vk_physical_device, vk_surface);
+    std::optional<uint32_t> vk_queue_family_index = FindQueueFamily(m_vk_queue_family_properties, queue_flags, queues_count,
+                                                                    reserved_queues_count_per_family, m_vk_physical_device, vk_surface);
+
+    // NOTE: the Vulkan specification requires a device to expose a queue family with both graphics and
+    //       compute support, but never requires more than a single queue in it, while the default device
+    //       capabilities ask for a render, a transfer and a compute queue, one of each. A device with
+    //       fewer queues than that is used with its queues shared between the command list types instead
+    //       of being rejected as incompatible, which is what the software rendering device of the Android
+    //       emulator and the mobile GPUs exposing one queue family need. The command queues sharing one
+    //       Vulkan queue serialize their submissions with the mutex of the reservation, because
+    //       vkQueueSubmit and vkQueuePresentKHR require their queue to be synchronized externally.
+    const bool is_queue_sharing_required = !vk_queue_family_index.has_value();
+    if (is_queue_sharing_required)
+    {
+        // Search again with no free queues required of the family, which is what makes it a shared one
+        vk_queue_family_index = FindQueueFamily(m_vk_queue_family_properties, queue_flags, 0U,
+                                                reserved_queues_count_per_family, m_vk_physical_device, vk_surface);
+    }
+
     if (!vk_queue_family_index.has_value())
         throw IncompatibleException(fmt::format("Device does not support the required queue type {} and count {}",
                                                 magic_enum::enum_name(cmd_list_type), queues_count));
@@ -419,19 +478,38 @@ void Device::ReserveQueueFamily(Rhi::CommandListType cmd_list_type, uint32_t que
                                                           [&vk_queue_family_index](const auto& type_and_queue_family_reservation)
                                                           { return type_and_queue_family_reservation.second->GetFamilyIndex() == *vk_queue_family_index; });
 
-    const bool is_new_queue_family_reservation = queue_family_reservation_it == m_queue_family_reservation_by_type.end();
-    if (!is_new_queue_family_reservation && queue_family_reservation_it->second)
-        queue_family_reservation_it->second->IncrementQueuesCount(queues_count);
+    Ptr<QueueFamilyReservation> queue_family_reservation_ptr;
+    uint32_t reserved_queues_count = 0U;
 
-    reserved_queues_count_per_family[*vk_queue_family_index] += queues_count;
-    m_queue_family_reservation_by_type.try_emplace(cmd_list_type,
-        is_new_queue_family_reservation
-            ? std::make_shared<QueueFamilyReservation>(*vk_queue_family_index, queue_flags, queues_count, static_cast<bool>(vk_surface))
-            : queue_family_reservation_it->second
-    );
+    if (queue_family_reservation_it == m_queue_family_reservation_by_type.end())
+    {
+        // The family has no reservation yet, so that a new one is created with the requested number of
+        // queues, or with all the queues the family has when it has fewer of them than requested
+        reserved_queues_count = is_queue_sharing_required
+                              ? std::min(queues_count, m_vk_queue_family_properties[*vk_queue_family_index].queueCount)
+                              : queues_count;
+        queue_family_reservation_ptr = std::make_shared<QueueFamilyReservation>(*vk_queue_family_index, queue_flags,
+                                                                               reserved_queues_count, static_cast<bool>(vk_surface));
+    }
+    else
+    {
+        // The family is already reserved for another command list type, so that its reservation is either
+        // grown by the requested number of queues or, when the family has no free queues left, shared
+        queue_family_reservation_ptr = queue_family_reservation_it->second;
+        META_CHECK_NOT_NULL(queue_family_reservation_ptr);
+        reserved_queues_count = is_queue_sharing_required ? 0U : queues_count;
+        queue_family_reservation_ptr->IncrementQueuesCount(reserved_queues_count);
+    }
 
-    META_LOG("Vulkan command queue family [{}] was reserved for allocating {} {} queues.",
-             *vk_queue_family_index, queues_count, magic_enum::enum_name(cmd_list_type));
+    if (is_queue_sharing_required)
+        queue_family_reservation_ptr->EnableQueueSharing();
+
+    reserved_queues_count_per_family[*vk_queue_family_index] += reserved_queues_count;
+    m_queue_family_reservation_by_type.try_emplace(cmd_list_type, queue_family_reservation_ptr);
+
+    META_LOG("Vulkan command queue family [{}] was reserved for allocating {} {} queues{}.",
+             *vk_queue_family_index, reserved_queues_count, magic_enum::enum_name(cmd_list_type),
+             is_queue_sharing_required ? " with queue sharing enabled" : "");
 }
 
 Rhi::DeviceFeatureMask Device::GetSupportedFeatures() const

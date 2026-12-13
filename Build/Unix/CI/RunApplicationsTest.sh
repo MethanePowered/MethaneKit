@@ -66,9 +66,12 @@ EXTRA_IGNORE_PATTERNS=()
 # Error patterns matched (as extended regular expressions) in the application output.
 # NOTE: patterns are matched by awk, so POSIX ERE syntax is used without GNU extensions.
 ERROR_PATTERNS=(
-    '^Error [A-Za-z]'                 # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
-    '^Corruption [A-Za-z]'            # Methane DirectX 12 debug message callback of Corruption severity
+    '^Error [{A-Za-z]'                 # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
+    '^Corruption [{A-Za-z]'            # Methane DirectX 12 debug message callback of Corruption severity
     'Validation Error'                # Khronos validation layer direct output
+    # Message of Error type reported by Methane itself through Alert(), written as "<title>: <information>"
+    # with a title of "<stage> Error" built by ExecuteWithErrorHandling(), e.g. "Application Rendering Error: ..."
+    '^[A-Z][A-Za-z]*( [A-Za-z]+)* Error: '
     'VALIDATION.*ERROR'
     'D3D12 ERROR'                     # DirectX 12 debug layer printed by debugger or debug output monitor
     'D3D12 CORRUPTION'
@@ -105,7 +108,7 @@ ERROR_PATTERNS=(
 
 # Warning patterns are only reported, unless --fail-on-warnings is used.
 WARNING_PATTERNS=(
-    '^Warning [A-Za-z]'               # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
+    '^Warning [{A-Za-z]'               # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
     'D3D12 WARNING'
     'DXGI WARNING'
     'Performance Warning'
@@ -458,6 +461,8 @@ resolve_app_executable() { # $1 - discovered application path
     fi
 }
 
+# NOTE: the selected path is returned through the standard output, so the messages printed by
+#       this function go to the standard error and do not end up in the captured result.
 select_app_by_config() { # $1 - app name, $2... - candidate paths of the same application
     local app_name="$1"
     shift
@@ -472,7 +477,7 @@ select_app_by_config() { # $1 - app name, $2... - candidate paths of the same ap
             esac
         done
         if [ -z "$selected" ]; then
-            print_verbose "No '$CONFIG_NAME' configuration binary found for $app_name, using the most recently built one."
+            print_verbose "No '$CONFIG_NAME' configuration binary found for $app_name, using the most recently built one." >&2
         fi
     fi
 
@@ -480,7 +485,7 @@ select_app_by_config() { # $1 - app name, $2... - candidate paths of the same ap
         # Multiple configurations are built in the same directory: take the most recent one
         selected=$(ls -td "${candidates[@]}" 2>/dev/null | head -n 1)
         if [ ${#candidates[@]} -gt 1 ]; then
-            print_verbose "Selected the most recently built binary of $app_name: $selected"
+            print_verbose "Selected the most recently built binary of $app_name: $selected" >&2
         fi
     fi
     echo "$selected"

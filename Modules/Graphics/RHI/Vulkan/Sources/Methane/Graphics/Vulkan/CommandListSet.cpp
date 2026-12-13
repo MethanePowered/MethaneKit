@@ -35,6 +35,7 @@ Vulkan command list set implementation.
 
 #include <sstream>
 #include <algorithm>
+#include <mutex>
 
 namespace Methane::Graphics::Rhi
 {
@@ -172,7 +173,9 @@ void CommandListSet::Execute(const Rhi::ICommandList::CompletedCallback& complet
         m_vk_device.resetFences(m_vk_unique_execution_completed_fence.get());
     }
 
-    GetVulkanCommandQueue().GetNativeQueue().submit(vk_submit_info, m_vk_unique_execution_completed_fence.get());
+    const CommandQueue& vulkan_command_queue = GetVulkanCommandQueue();
+    std::scoped_lock queue_guard(vulkan_command_queue.GetNativeQueueMutex());
+    vulkan_command_queue.GetNativeQueue().submit(vk_submit_info, m_vk_unique_execution_completed_fence.get());
     m_signalled_execution_completed_fence = true;
 }
 

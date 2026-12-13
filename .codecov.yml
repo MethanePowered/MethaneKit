@@ -1,5 +1,10 @@
 codecov:
   require_ci_to_pass: true
+  # Coverage is uploaded by the three SonarScan jobs of ci-sonar-scan.yml, one per platform.
+  # Without this, a status is posted as soon as the first of them uploads, comparing the coverage
+  # of one platform with the base coverage of all three, which fails the project status until the
+  # remaining uploads arrive. Keep this in sync with the number of those jobs.
+  after_n_builds: 3
 
 coverage:
   precision: 2

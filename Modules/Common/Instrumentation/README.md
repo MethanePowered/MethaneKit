@@ -35,7 +35,41 @@ Methane Kit includes the following Tracy instrumentation:
 1. Run Methane application built with Tracy profiling enabled or get `Profiling` [release build](https://github.com/MethanePowered/MethaneKit/releases)
 2. Run [Tracy profiler](https://github.com/wolfpld/tracy/releases) (run executable from Terminal on MacOS)
 3. Click Methane application record in the Tracy connection dialog. Realtime trace collection starts instantly.
-  
+
+### Profiling an Android application
+
+The Tracy client of an Android application listens for the profiler on TCP port `8086` of the device,
+but its UDP discovery broadcast does not cross the USB connection, so the application never appears in
+the list of the Tracy connection dialog and the port has to be forwarded and the address entered by hand:
+
+1. Build a profiling package with the Android profile preset, or take the `MethaneHelloTriangle.apk`
+   of the `Android_VK_Profile` CI build artifact, which also ships the Tracy profiler application:
+   ```shell
+   cmake --preset Ninja-And-VK-Profile
+   cmake --build --preset Ninja-And-VK-Profile
+   ```
+2. Install the package on a device connected over USB with the USB debugging enabled:
+   ```shell
+   adb install -r Build/Output/Ninja-And-VK-Profile/Build/Apps/01-HelloTriangle/RelWithDebInfo/MethaneHelloTriangle.apk
+   ```
+3. Forward the Tracy port of the device to the same port of the host:
+   ```shell
+   adb forward tcp:8086 tcp:8086
+   ```
+4. Start the application on the device and run the Tracy profiler on the host. The application is not
+   listed in the connection dialog, so enter the address `127.0.0.1` in it and click `Connect`.
+   Realtime trace collection starts instantly, the same way as it does for a local application.
+
+Notes specific to Android:
+- The `android.permission.INTERNET` permission is required for the Tracy client to open its listening
+  socket, and it is declared in the manifest of the profiling packages only, so that the packages built
+  without `METHANE_TRACY_PROFILING_ENABLED` ask for no network access.
+- Profiling has to be done on a real ARM64 device: the virtual CPU of the x86_64 Android emulator has no
+  invariant TSC, so the Tracy client writes `CPU doesn't support invariant TSC` to the standard error and
+  exits the application right at the start. The `TRACY_NO_INVARIANT_CHECK=1` environment variable which
+  suppresses that check can not be set for an Android application, which leaves rebuilding it with the
+  `TRACY_TIMER_FALLBACK` define as the only way to run a profiling build on the emulator.
+
 ## Intel ITT Instrumentation
 
 [Intel Graphics Trace Analyzer](https://software.intel.com/en-us/gpa/graphics-trace-analyzer) is an free offline trace capture and analysis tool,
