@@ -133,10 +133,16 @@ one, and verifies that none of them exits early, crashes or writes a Vulkan erro
 Run `RunApplicationsTest.sh --help` for the options, including `--validation-layer-app`, which turns
 on the Khronos validation layers of a separately installed layer package for every tested application.
 
-Start the emulator of a test run in the host rendering mode:
+When no device is connected, the script starts an emulator for the test run itself and shuts it down
+when the run is over. It uses the AVD given with `--avd`, or the first AVD whose ABI matches the tested
+packages: an Apple Silicon host has only `arm64-v8a` emulator images, so test the `Ninja-And-VK` presets
+there rather than the `x86_64` `Ninja-And-Sim-VK` ones. `--keep-emulator` leaves the emulator running
+for the following runs, `--emulator-args "-no-window"` starts it without a window, and `--no-emulator`
+fails the run instead. The emulator is started in the host rendering mode, with crash reports turned off,
+because the emulator otherwise stops before booting to ask about sending the report of its last crash:
 
 ```console
-$ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim
+$ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim -crash-report-mode never
 ```
 
 The software rendering mode (`-gpu swiftshader_indirect`) runs the applications, but is no more

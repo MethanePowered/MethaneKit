@@ -72,8 +72,10 @@ one of them exits early, crashes or writes a Vulkan error to its output:
 ./Build/Android/CI/RunApplicationsTest.sh -c Debug Build/Output/Ninja-And-Sim-VK-Default/Build
 ```
 
-Run `--help` for the options; `-i NAME` restricts the run to one application while iterating. Note that
-the Android emulator crashes in its own gfxstream host renderer under the continuously rendering
+Run `--help` for the options; `-i NAME` restricts the run to one application while iterating. The Android
+script starts an emulator of the packages' ABI itself when no device is connected, and shuts it down
+afterwards (`--keep-emulator` keeps it); on an Apple Silicon host only `arm64-v8a` emulator images exist,
+so test the `Ninja-And-VK` presets there. Note that the Android emulator crashes in its own gfxstream host renderer under the continuously rendering
 tutorials, which is not a fault of the change under test — see
 [Modules/Platform/Android/README.md](Modules/Platform/Android/README.md#running-applications-in-the-emulator). Build the
 configuration being tested first, and note that building an application target alone does not repackage

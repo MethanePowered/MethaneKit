@@ -30,11 +30,17 @@
 #   again when the test run is over. Without it only the messages of the Vulkan driver itself are
 #   verified, which is still enough to detect a device lost, an out of memory or a failed swapchain.
 #
+# Note on the emulator start:
+#   When no device is connected and no device serial is given, an Android emulator is started for the
+#   test run with the AVD given by --avd, or with the first AVD whose ABI matches the tested packages,
+#   and it is shut down when the run is over, unless --keep-emulator is given. An emulator which is
+#   still booting is waited for instead of starting another one. Use --no-emulator to fail instead.
+#
 # Note on the GPU mode of the emulator:
 #   The emulator must be started in the host rendering mode ("-gpu host"), which passes the Vulkan
-#   commands of the guest to the Vulkan driver of the machine:
+#   commands of the guest to the Vulkan driver of the machine, as the emulator started by this script is:
 #
-#     $ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim
+#     $ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim -crash-report-mode never
 #
 #   The software rendering mode ("-gpu swiftshader_indirect") can not run Methane applications at
 #   all: its "Goldfish GFXStream (SwiftShader Device (Subzero))" physical device exposes no queue
@@ -67,6 +73,10 @@ USE_COLOR=auto
 KEEP_INSTALLED=false
 VALIDATION_LAYER_APP=""
 VALIDATION_LAYERS="VK_LAYER_KHRONOS_validation"
+START_EMULATOR=true
+KEEP_EMULATOR=false
+EMULATOR_AVD=""
+EMULATOR_ARGS=""
 
 # Activity of the Native Activity application, which is declared in the manifest of every Methane APK
 APP_ACTIVITY_NAME="android.app.NativeActivity"
@@ -187,6 +197,11 @@ Options:
                             in multi-config generator builds (Debug, Release, RelWithDebInfo, ...)
   -s, --serial SERIAL       Serial number of the device to run on (adb -s), the only
                             connected device is used by default
+      --avd NAME            Android Virtual Device to start the emulator with, when no device is
+                            connected (default: the first AVD with the ABI of the tested packages)
+      --emulator-args ARGS  Additional arguments of the started emulator, like "-no-window"
+      --no-emulator         Do not start an emulator when no device is connected, fail instead
+      --keep-emulator       Do not shut down the started emulator when the test run is over
   -o, --output-dir DIR      Directory to write application logs to
                             (default: BUILD_DIR/AppsTestResults)
   -i, --include REGEX       Run only applications with names matching REGEX (repeatable)
@@ -201,7 +216,8 @@ Options:
       --fail-on-warnings    Treat validation warnings as errors
       --allow-early-exit    Do not fail when application exits before the timeout on its own
       --keep-installed      Do not uninstall the tested packages when the test run is over
-      --boot-timeout SECONDS  Wait that long for the device to finish booting (default: $BOOT_TIMEOUT_SECONDS)
+      --boot-timeout SECONDS  Wait that long for the device to finish booting, 0 waits with no limit
+                            (default: $BOOT_TIMEOUT_SECONDS)
       --context LINES       Number of log lines printed after each match (default: $REPORTED_CONTEXT_LINES)
       --max-matches COUNT   Maximum number of matches printed per application (default: $MAX_REPORTED_MATCHES)
   -l, --list                List discovered application packages and exit
@@ -214,6 +230,7 @@ Exit codes: 0 - all applications passed, 1 - some applications failed,
 
 Examples:
   $SCRIPT_NAME Build/Output/Ninja-And-VK-Default/Build
+  $SCRIPT_NAME --avd Medium_Phone_API_37.0 --emulator-args "-no-window" Build/Output/Ninja-And-VK-Default/Build
   $SCRIPT_NAME --timeout 30 -c Release Build/Output/Ninja-And-Sim-VK-Default/Build
   $SCRIPT_NAME -s emulator-5554 -x ConsoleCompute Build/Output/Ninja-And-VK-Profile/Build
 EOF
@@ -229,6 +246,10 @@ parse_command_line() {
             -t|--timeout)          TIMEOUT_SECONDS="$2"; shift ;;
             -c|--config)           CONFIG_NAME="$2"; shift ;;
             -s|--serial)           DEVICE_SERIAL="$2"; shift ;;
+            --avd)                 EMULATOR_AVD="$2"; shift ;;
+            --emulator-args)       EMULATOR_ARGS="$2"; shift ;;
+            --no-emulator)         START_EMULATOR=false ;;
+            --keep-emulator)       KEEP_EMULATOR=true ;;
             -o|--output-dir)       OUTPUT_DIR="$2"; shift ;;
             -i|--include)          INCLUDE_PATTERNS[${#INCLUDE_PATTERNS[@]}]="$2"; shift ;;
             -x|--exclude)          EXCLUDE_PATTERNS[${#EXCLUDE_PATTERNS[@]}]="$2"; shift ;;
@@ -301,6 +322,8 @@ parse_command_line() {
 
 ADB=""
 AAPT2=""
+EMULATOR=""
+SDK_DIR=""
 DEVICE_NAME=""
 SLEEP_INTERVAL=0.25
 
@@ -317,6 +340,26 @@ find_sdk_tools() {
         exit 2
     fi
     print_verbose "Using adb: $ADB"
+
+    # The Android SDK directory is derived from the location of adb in its "platform-tools"
+    # sub-directory, when it is not given in the environment, to find the emulator there
+    if [ -z "$sdk_dir" ]; then
+        local adb_dir
+        adb_dir=$(cd "$(dirname "$ADB")" && pwd -P)
+        if [ "$(basename "$adb_dir")" == "platform-tools" ]; then
+            sdk_dir=$(dirname "$adb_dir")
+        fi
+    fi
+    SDK_DIR="$sdk_dir"
+
+    if [ -n "$sdk_dir" ] && [ -x "$sdk_dir/emulator/emulator" ]; then
+        EMULATOR="$sdk_dir/emulator/emulator"
+    elif command -v emulator >/dev/null 2>&1; then
+        EMULATOR=$(command -v emulator)
+    fi
+    if [ -n "$EMULATOR" ]; then
+        print_verbose "Using emulator: $EMULATOR"
+    fi
 
     # aapt2 is used to read the package identifier from an APK, which is derived
     # from the package name by get_package_id() when the tool is not available.
@@ -345,25 +388,192 @@ adb_run() { # $@ - adb arguments
     fi
 }
 
+# ---------------------------------------------------------------------------
+# Android emulator
+# ---------------------------------------------------------------------------
+
+EMULATOR_PID=""
+EMULATOR_LOG_FILE=""
+
+get_packages_abi() { # Prints the ABI of the native library in the first tested package, if it is known
+    command -v unzip >/dev/null 2>&1 || return 0
+    unzip -Z1 "${APP_PATHS[0]}" 2>/dev/null | sed -n 's|^lib/\([^/]*\)/lib.*\.so$|\1|p' | head -n 1
+}
+
+get_avd_abi() { # $1 - AVD name; prints the ABI of its system image, if it is known
+    local avd_home="${ANDROID_AVD_HOME:-${ANDROID_USER_HOME:-$HOME/.android}/avd}"
+    local avd_dir
+    avd_dir=$(sed -n 's|^path=||p' "$avd_home/$1.ini" 2>/dev/null | tr -d '\r')
+    if [ -z "$avd_dir" ]; then
+        avd_dir="$avd_home/$1.avd"
+    fi
+    sed -n 's|^abi.type=||p' "$avd_dir/config.ini" 2>/dev/null | tr -d '\r'
+}
+
+select_emulator_avd() { # Prints the AVD name to start the emulator with
+    if [ -n "$EMULATOR_AVD" ]; then
+        echo "$EMULATOR_AVD"
+        return 0
+    fi
+
+    local avd_names
+    avd_names=$("$EMULATOR" -list-avds 2>/dev/null | grep -v '^INFO' | tr -d '\r')
+    if [ -z "$avd_names" ]; then
+        echo "No Android Virtual Device is found to start the emulator with: create one with Android Studio" >&2
+        echo "or 'avdmanager create avd', or connect a device with USB debugging enabled." >&2
+        return 1
+    fi
+
+    # An emulator can run only the packages of its own ABI: an x86_64 emulator image is not available
+    # on an Apple Silicon host, for example, where the "Ninja-And-VK" arm64-v8a presets are to be tested
+    local packages_abi
+    packages_abi=$(get_packages_abi)
+    local avd_name
+    while IFS= read -r avd_name; do
+        [ -n "$avd_name" ] || continue
+        if [ -z "$packages_abi" ] || [ "$(get_avd_abi "$avd_name")" == "$packages_abi" ]; then
+            echo "$avd_name"
+            return 0
+        fi
+    done <<EOF
+$avd_names
+EOF
+
+    echo "No Android Virtual Device with the $packages_abi ABI of the tested packages is found, available devices:" >&2
+    while IFS= read -r avd_name; do
+        [ -n "$avd_name" ] || continue
+        echo "  $avd_name ($(get_avd_abi "$avd_name"))" >&2
+    done <<EOF
+$avd_names
+EOF
+    echo "Select one of them with --avd, or connect a device with USB debugging enabled." >&2
+    return 1
+}
+
+start_emulator() {
+    if [ -z "$EMULATOR" ]; then
+        echo "The Android 'emulator' tool is not found: install it with 'sdkmanager emulator', set the ANDROID_HOME" >&2
+        echo "environment variable to the Android SDK directory, or connect a device with USB debugging enabled." >&2
+        exit 2
+    fi
+
+    local avd_name
+    avd_name=$(select_emulator_avd) || exit 2
+
+    # The console port of the emulator defines its serial number, so that the first port which is not
+    # taken by another emulator is selected for it, and the started emulator is known to the adb
+    local connected_serials
+    connected_serials=$("$ADB" devices | awk 'NR > 1 && NF >= 2 { print $1 }')
+    local port=5554
+    while echo "$connected_serials" | grep -qx "emulator-$port"; do
+        port=$((port + 2))
+        if [ $port -gt 5682 ]; then
+            echo "No free console port is left for the emulator." >&2
+            exit 2
+        fi
+    done
+    DEVICE_SERIAL="emulator-$port"
+    EMULATOR_LOG_FILE="$OUTPUT_DIR/Emulator.log"
+
+    print_info "Starting the emulator $DEVICE_SERIAL with the Android Virtual Device '$avd_name' ..."
+    print_verbose "Emulator output is written to: $EMULATOR_LOG_FILE"
+    # NOTE: the emulator ignores the interrupt signal of the terminal, which is sent to the whole process group,
+    #       so that it is shut down by the cleanup on interruption, or is kept running with --keep-emulator.
+    #       Crash reports are not asked about, because the emulator stops before booting to show a dialog
+    #       asking to send the report of its previous crash, which it often has (see the GPU mode note above).
+    # shellcheck disable=SC2086
+    ( trap '' INT; exec "$EMULATOR" -avd "$avd_name" -port "$port" -gpu host -no-snapshot -no-audio -no-boot-anim \
+        -crash-report-mode never -no-metrics $EMULATOR_ARGS ) >"$EMULATOR_LOG_FILE" 2>&1 &
+    EMULATOR_PID=$!
+}
+
+stop_emulator() {
+    if [ -z "$EMULATOR_PID" ]; then
+        return
+    fi
+    local emulator_pid="$EMULATOR_PID"
+    EMULATOR_PID=""
+    if [ "$KEEP_EMULATOR" == true ]; then
+        print_info "Emulator $DEVICE_SERIAL is kept running (PID $emulator_pid)."
+        return
+    fi
+
+    print_info "Shutting down the emulator $DEVICE_SERIAL ..."
+    "$ADB" -s "$DEVICE_SERIAL" emu kill >/dev/null 2>&1
+    local wait_count=0
+    while kill -0 "$emulator_pid" 2>/dev/null && [ $wait_count -lt 30 ]; do
+        sleep 1
+        wait_count=$((wait_count + 1))
+    done
+    if kill -0 "$emulator_pid" 2>/dev/null; then
+        kill "$emulator_pid" 2>/dev/null
+        wait_count=0
+        while kill -0 "$emulator_pid" 2>/dev/null && [ $wait_count -lt 10 ]; do
+            sleep 1
+            wait_count=$((wait_count + 1))
+        done
+        kill -9 "$emulator_pid" 2>/dev/null
+    fi
+    # NOTE: the emulator often crashes while it is shut down, which is not a failure of the tested applications,
+    #       so that the termination status, which the shell reports on its own error output, is not printed.
+    { wait "$emulator_pid"; } 2>/dev/null
+}
+
+# ---------------------------------------------------------------------------
+# Device connection
+# ---------------------------------------------------------------------------
+
+wait_for_device_boot() {
+    local start_time=$SECONDS
+    while true; do
+        if [ "$(adb_run shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == "1" ]; then
+            return 0
+        fi
+        if [ -n "$EMULATOR_PID" ] && ! kill -0 "$EMULATOR_PID" 2>/dev/null; then
+            { wait "$EMULATOR_PID"; } 2>/dev/null
+            echo "Emulator $DEVICE_SERIAL exited before it finished booting, its output ends with:" >&2
+            tail -n 20 "$EMULATOR_LOG_FILE" 2>/dev/null | sed 's/^/  | /' >&2
+            EMULATOR_PID=""
+            return 1
+        fi
+        if [ "$BOOT_TIMEOUT_SECONDS" -gt 0 ] && [ $((SECONDS - start_time)) -ge "$BOOT_TIMEOUT_SECONDS" ]; then
+            echo "Device $DEVICE_SERIAL did not finish booting in $BOOT_TIMEOUT_SECONDS seconds." >&2
+            return 1
+        fi
+        sleep 2
+    done
+}
+
 connect_device() {
     local devices_count
     devices_count=$("$ADB" devices | awk 'NR > 1 && $2 == "device" { count++ } END { print count + 0 }')
 
     if [ -z "$DEVICE_SERIAL" ]; then
-        if [ "$devices_count" -eq 0 ]; then
-            echo "No Android device or emulator is connected: start an emulator or connect a device with USB debugging enabled." >&2
-            exit 2
-        fi
         if [ "$devices_count" -gt 1 ]; then
             echo "More than one Android device is connected, use --serial to select one of them:" >&2
             "$ADB" devices >&2
             exit 2
         fi
-        DEVICE_SERIAL=$("$ADB" devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')
+        if [ "$devices_count" -eq 1 ]; then
+            DEVICE_SERIAL=$("$ADB" devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')
+        else
+            # An emulator which is still booting is listed as an offline device, which is waited for
+            # instead of starting another one, which would fail to run the same Android Virtual Device
+            local booting_emulators
+            booting_emulators=$("$ADB" devices | awk 'NR > 1 && $1 ~ /^emulator-/ { print $1 }')
+            if [ "$(echo "$booting_emulators" | grep -c .)" -eq 1 ]; then
+                DEVICE_SERIAL="$booting_emulators"
+            elif [ "$START_EMULATOR" == true ]; then
+                start_emulator
+            else
+                echo "No Android device or emulator is connected: start an emulator or connect a device with USB debugging enabled." >&2
+                exit 2
+            fi
+        fi
     fi
 
     print_info "Waiting for the device $DEVICE_SERIAL to finish booting ..."
-    if ! adb_run wait-for-device shell "while [ -z \"\$(getprop sys.boot_completed)\" ]; do sleep 2; done" >/dev/null 2>&1; then
+    if ! wait_for_device_boot; then
         echo "Device $DEVICE_SERIAL did not become ready." >&2
         exit 2
     fi
@@ -905,6 +1115,7 @@ cleanup() {
         done
         INSTALLED_PACKAGES=()
     fi
+    stop_emulator
 }
 
 interrupt() {
