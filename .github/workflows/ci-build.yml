@@ -224,6 +224,13 @@ jobs:
         if: ${{ startsWith(matrix.config_preset, 'Ninja-And') }}
         run: ./Build/Unix/CI/InstallAndroidPrerequisites.sh
 
+      # NOTE: setup-testspace unpacks its Windows client with "unzip", which is missing from Git Bash
+      #       of the Windows runner images since their 20261207 versions
+      - name: Install unzip for TestSpace
+        if: ${{ github.repository == env.ORIGIN_REPOSITORY && runner.os == 'Windows' }}
+        shell: bash
+        run: command -v unzip || choco install unzip --no-progress -y
+
       - name: Install TestSpace
         if: ${{ github.repository == env.ORIGIN_REPOSITORY }}
         uses: testspace-com/setup-testspace@v1

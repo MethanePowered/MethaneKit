@@ -145,6 +145,13 @@ jobs:
         if: ${{ matrix.os == 'macos-latest' }}
         run: ./Build/Unix/CI/InstallMacOsPrerequisites.sh
 
+      # NOTE: setup-testspace unpacks its Windows client with "unzip", which is missing from Git Bash
+      #       of the Windows runner images since their 20261207 versions
+      - name: Install unzip for TestSpace
+        if: ${{ github.event_name == 'push' && runner.os == 'Windows' }}
+        shell: bash
+        run: command -v unzip || choco install unzip --no-progress -y
+
       - name: Install TestSpace
         if: ${{ github.event_name == 'push' }}
         uses: testspace-com/setup-testspace@v1
