@@ -125,6 +125,17 @@ libraries and packaged to a signed APK by
 [MethaneAndroidPackaging.cmake](../../../CMake/MethaneAndroidPackaging.cmake) with the `aapt2`,
 `zipalign` and `apksigner` tools of the Android SDK build-tools, again without Gradle.
 
+The launcher icon of every package is the Methane logo, kept as the Android resource directory
+[Resources/Icons/Android/res](../../../Resources/Icons/Android/res), which `aapt2 compile --dir`
+turns into a flat archive and `aapt2 link -R` adds to the package with its resource table. It
+declares an [adaptive icon](https://developer.android.com/develop/ui/views/launch/icon_design_adaptive)
+in `mipmap-anydpi-v26`, used by Android 8 (API 26) and later, which is every device Methane runs
+on, since it requires Android 9 (API 28). The foreground layer holds the logo inside the central
+72dp safe zone of the 108dp layer, so that no part of it is cut off whatever icon shape the
+launcher masks it to, over the white background layer declared in `values/ic_launcher_colors.xml`.
+The `mipmap-<density>/ic_launcher.png` bitmaps of 48 to 192 dp remain as the legacy icon. All of
+them are scaled from [Docs/Images/Logo/MethaneLogo.png](../../../Docs/Images/Logo/MethaneLogo.png).
+
 ## Running applications in the emulator
 
 [Build/Android/CI/RunApplicationsTest.sh](../../../Build/Android/CI/RunApplicationsTest.sh) installs

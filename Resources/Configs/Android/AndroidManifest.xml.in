@@ -30,11 +30,14 @@
                   android:required="false" />
 
     <application android:label="@METHANE_APP_NAME@"
+                 android:icon="@mipmap/ic_launcher"
+                 android:roundIcon="@mipmap/ic_launcher"
                  android:hasCode="false"
                  android:extractNativeLibs="true"
                  android:debuggable="@METHANE_ANDROID_DEBUGGABLE@">
         <activity android:name="android.app.NativeActivity"
                   android:label="@METHANE_APP_NAME@"
+                  android:icon="@mipmap/ic_launcher"
                   android:exported="true"
                   android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden"
                   android:theme="@android:style/Theme.NoTitleBar.Fullscreen">

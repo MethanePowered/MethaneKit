@@ -333,6 +333,8 @@ function(add_methane_android_package)
     set(APK_MANIFEST_TEMPLATE_PATH "${APK_BUILD_DIR}/AndroidManifest.xml.gen")
     set(APK_MANIFEST_PATH "${APK_CONFIG_DIR}/AndroidManifest.xml")
     set(APK_BASE_PATH "${APK_CONFIG_DIR}/${APK_TARGET}-base.apk")
+    set(APK_RES_DIR "${METHANE_KIT_SOURCE_DIR}/Resources/Icons/Android/res")
+    set(APK_RES_ZIP_PATH "${APK_CONFIG_DIR}/${APK_TARGET}-res.zip")
     set(APK_UNALIGNED_PATH "${APK_CONFIG_DIR}/${APK_TARGET}-unaligned.apk")
     set(APK_ALIGNED_PATH "${APK_CONFIG_DIR}/${APK_TARGET}-aligned.apk")
     set(APK_SIGNED_DIR "${CMAKE_CURRENT_BINARY_DIR}/$<CONFIG>")
@@ -382,14 +384,22 @@ function(add_methane_android_package)
         DEPENDS "${APK_MANIFEST_PATH}" "${APK_KEYSTORE}" "$<TARGET_FILE:${APK_TARGET}>"
         # 0. Create the output directories of the package, which aapt2 does not create itself
         COMMAND "${CMAKE_COMMAND}" -E make_directory "${APK_CONFIG_DIR}" "${APK_SIGNED_DIR}"
-        # 1. Compile the application manifest to the binary XML inside the base package
+        # 1. Compile the launcher icon resources to the intermediate flat archive, which is the
+        #    only form in which "aapt2 link" takes resources, with one entry per resource file
+        COMMAND "${METHANE_AAPT2}" compile
+                --dir "${APK_RES_DIR}"
+                -o "${APK_RES_ZIP_PATH}"
+        # 2. Compile the application manifest to the binary XML inside the base package
+        #    and add the compiled resources with the resource table referencing them
         COMMAND "${METHANE_AAPT2}" link
                 --manifest "${APK_MANIFEST_PATH}"
                 -I "${METHANE_ANDROID_JAR}"
                 --min-sdk-version "${METHANE_ANDROID_MIN_SDK_VERSION}"
                 --target-sdk-version "${METHANE_ANDROID_TARGET_SDK_VERSION}"
+                -R "${APK_RES_ZIP_PATH}"
+                --auto-add-overlay
                 -o "${APK_BASE_PATH}"
-        # 2. Add the application native library to the "lib/<abi>" directory of the package
+        # 3. Add the application native library to the "lib/<abi>" directory of the package
         COMMAND "${CMAKE_COMMAND}"
                 "-DAPK_BASE_PATH=${APK_BASE_PATH}"
                 "-DAPK_OUT_PATH=${APK_UNALIGNED_PATH}"
@@ -404,9 +414,9 @@ function(add_methane_android_package)
                 "-DJAR_TOOL=${METHANE_JAR}"
                 "-DSTRIP_TOOL=${CMAKE_STRIP}"
                 -P "${METHANE_KIT_SOURCE_DIR}/CMake/MethaneAndroidApk.cmake"
-        # 3. Align the package entries, which is required before signing
+        # 4. Align the package entries, which is required before signing
         COMMAND "${METHANE_ZIPALIGN}" -f 4 "${APK_UNALIGNED_PATH}" "${APK_ALIGNED_PATH}"
-        # 4. Sign the package, otherwise it can not be installed on the device
+        # 5. Sign the package, otherwise it can not be installed on the device
         COMMAND "${METHANE_JAVA}" -jar "${METHANE_APKSIGNER_JAR}" sign
                 --ks "${APK_KEYSTORE}"
                 --ks-pass "pass:${METHANE_ANDROID_KEYSTORE_PASS}"
