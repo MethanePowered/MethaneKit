@@ -42,12 +42,11 @@
 #
 #     $ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim -crash-report-mode never
 #
-#   The software rendering mode ("-gpu swiftshader_indirect") can not run Methane applications at
-#   all: its "Goldfish GFXStream (SwiftShader Device (Subzero))" physical device exposes no queue
-#   family with compute support, which Methane requires of every device, so that no suitable device
-#   is found and the application reports "Render Context Initialization Error" and renders nothing.
-#   The application keeps its process alive after that, which is why the error patterns below match
-#   the messages Methane reports itself.
+#   The software rendering mode ("-gpu swiftshader_indirect") runs the applications too, far more
+#   slowly, but is no more dependable than the host one: the emulator crash described above takes
+#   them down there as well. An application which fails to initialize Vulkan keeps its process alive
+#   and renders nothing, which is why the error patterns below match the messages Methane reports
+#   itself, like "Render Context Initialization Error", and not only the exit of the process.
 
 set -o pipefail
 

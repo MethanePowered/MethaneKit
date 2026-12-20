@@ -138,6 +138,15 @@ them are scaled from [Docs/Images/Logo/MethaneLogo.png](../../../Docs/Images/Log
 
 ## Running applications in the emulator
 
+[Build/Android/CI/InstallApplications.sh](../../../Build/Android/CI/InstallApplications.sh) installs
+every application built in a CMake build directory on a connected device or emulator, so that they can
+be started by hand from the launcher afterwards, and nothing more. It requires a device or an already
+started emulator, since an emulator installed to and then shut down again would leave nothing behind:
+
+```console
+./Build/Android/CI/InstallApplications.sh -c Debug Build/Output/Ninja-And-Sim-VK-Default/Build
+```
+
 [Build/Android/CI/RunApplicationsTest.sh](../../../Build/Android/CI/RunApplicationsTest.sh) installs
 and runs every application built in a CMake build directory on a connected device or emulator one by
 one, and verifies that none of them exits early, crashes or writes a Vulkan error to the Android log.
