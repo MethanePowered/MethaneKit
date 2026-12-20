@@ -111,34 +111,34 @@ public:
         if (!AppBase::Resize(frame_size, is_minimized))
             return false;
 
-        // Save frame and depth textures restore information and delete obsolete resources
-        std::vector<ResourceRestoreInfo> frame_restore_infos;
-        frame_restore_infos.reserve(m_frames.size());
-        for (FrameT& frame : m_frames)
+        // Save frame and depth textures restore information and delete obsolete resources.
+        // NOTE: the information saved by a resize which has failed with AppViewResizeRequiredError is kept
+        //       until that resize is re-applied by the platform application, because the textures it
+        //       describes were already released by the failed resize and can not be described again, while
+        //       the render context can be left without the frame buffers they are restored from: the
+        //       Vulkan RHI reports that error from Resize() also before a new swapchain has been created,
+        //       when the extent of an Android window surface is still outdated after the surface has been
+        //       re-created for the rotated display. Rendering is blocked until the resize is re-applied,
+        //       so that the textures released here are not dereferenced while the restore is pending.
+        if (!m_is_frame_restore_pending)
         {
-            frame_restore_infos.emplace_back(frame.screen_texture.GetInterface());
-            frame.ReleaseScreenPassAttachmentTextures();
+            m_frame_restore_infos.clear();
+            m_frame_restore_infos.reserve(m_frames.size());
+            for (FrameT& frame : m_frames)
+            {
+                m_frame_restore_infos.emplace_back(frame.screen_texture.GetInterface());
+                frame.ReleaseScreenPassAttachmentTextures();
+            }
+            m_depth_restore_info_opt = ReleaseDepthTexture();
+            m_is_frame_restore_pending = true;
         }
-        const Opt<ResourceRestoreInfo> depth_restore_info_opt = ReleaseDepthTexture();
 
         // Resize render context
-        try
-        {
-            GetRenderContext().Resize(frame_size);
-        }
-        catch(const Platform::AppViewResizeRequiredError&)
-        {
-            // This is the only error after which the platform application re-applies the view size, so
-            // that the frame and depth textures released above are restored before it is propagated:
-            // the re-applied resize would otherwise dereference the released ones. Vulkan RHI reports it
-            // once the swapchain has been re-created, which is why the frame buffers it is restored from
-            // are available here, unlike after an error which has left the render context without them.
-            RestoreFrameAndDepthTextures(frame_restore_infos, depth_restore_info_opt, frame_size);
-            throw;
-        }
+        GetRenderContext().Resize(frame_size);
 
         // Restore frame and depth buffers with new size and update textures in render pass settings
-        RestoreFrameAndDepthTextures(frame_restore_infos, depth_restore_info_opt, frame_size);
+        RestoreFrameAndDepthTextures(m_frame_restore_infos, m_depth_restore_info_opt, frame_size);
+        m_is_frame_restore_pending = false;
         return true;
     }
 
@@ -153,6 +153,11 @@ protected:
         META_FUNCTION_TASK();
         AppBase::OnContextReleased(context);
         m_frames.clear();
+
+        // The frames the pending restore information describes no longer exist
+        m_frame_restore_infos.clear();
+        m_depth_restore_info_opt.reset();
+        m_is_frame_restore_pending = false;
     }
 
     FrameT& GetCurrentFrame()
@@ -192,6 +197,12 @@ private:
     }
 
     std::vector<FrameT> m_frames;
+
+    // Restore information of the frame and depth textures released by a resize which has failed with
+    // AppViewResizeRequiredError, kept until that resize is re-applied, see Resize() above
+    std::vector<ResourceRestoreInfo> m_frame_restore_infos;
+    Opt<ResourceRestoreInfo>         m_depth_restore_info_opt;
+    bool                             m_is_frame_restore_pending = false;
 };
 
 } // namespace Methane::Graphics
