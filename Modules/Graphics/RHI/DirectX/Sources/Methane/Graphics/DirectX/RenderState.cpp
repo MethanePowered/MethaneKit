@@ -208,12 +208,9 @@ void RenderState::Reset(const Settings& settings)
     rasterizer_desc.FrontCounterClockwise = settings.rasterizer.is_front_counter_clockwise;
     rasterizer_desc.MultisampleEnable     = settings.rasterizer.sample_count > 1;
 
-    // ForcedSampleCount is left with default zero value, which means that sample count is not forced
-    // and rasterization is done with the sample count of the bound render targets.
-    // Non-zero ForcedSampleCount enables target-independent rasterization, which is used for UAV rendering only
-    // and requires depth-stencil view to be unbound, but it is bound by the render pass with depth attachment.
-    // Otherwise DirectX debug layer reports error D3D12_MESSAGE_ID_CREATEGRAPHICSPIPELINESTATE_INVALID_FORCED_SAMPLE_COUNT (672):
-    // "When ForcedSampleCount RasterizerState is > 0, a DepthStencilView cannot be bound".
+    // ForcedSampleCount is left zero, so that the rasterization takes the sample count of the bound render
+    // targets. A non-zero one enables target-independent rasterization, which is for UAV rendering only and
+    // requires the depth-stencil view to be unbound, while the render pass binds it with a depth attachment.
 
     // Set Blending state descriptor
     CD3DX12_BLEND_DESC blend_desc(D3D12_DEFAULT);

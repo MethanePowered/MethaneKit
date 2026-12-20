@@ -9,47 +9,15 @@
 #   BUILD_DIR is either a CMake build directory (Build/Output/<PRESET>/Build),
 #   an install directory or any parent directory containing built Methane APK packages.
 #
-# Applications are searched as "Methane*.apk" packages under the BUILD_DIR/Apps sub-directory,
-# or under the whole BUILD_DIR when no "Apps" sub-directory is present. The intermediate packages
-# of the APK packaging steps, which are kept in the "Apk" sub-directories, are skipped: only the
-# final signed package of every application is installed and run.
+# Only the final signed "Methane*.apk" package of every application is installed and run: the package
+# discovery, the device connection and the installation are shared with InstallApplications.sh of this
+# directory, see ApplicationsCommon.sh.
 #
-# The package discovery, the device connection and the installation itself are shared with
-# Build/Android/CI/InstallApplications.sh, see ApplicationsCommon.sh of this directory.
-#
-# Note on Vulkan debug output:
-#   Methane creates a VK_EXT_debug_utils messenger and prints every message it receives to the
-#   platform debug output, which is the Android log, so the Vulkan debug output of an application
-#   is captured by "adb logcat" together with the rest of its output (see DebugUtilsMessengerCallback
-#   in Modules/Graphics/RHI/Vulkan/Sources/Methane/Graphics/Vulkan/System.cpp and PrintToDebugOutput
-#   in Modules/Platform/Android/Utils/Sources/Methane/Platform/Android/Utils.cpp). Messages are
-#   printed starting with their severity, so "Error ..." and "Warning ..." are matched below.
-#
-#   The Vulkan loader of Android finds the Khronos validation layer only when it is packaged in the
-#   APK of the application or when it is enabled for the application with the GPU debug layers
-#   settings of the system. Methane packages no layer, so validation is off unless the package of an
-#   installed layer is given with --validation-layer-app, in which case the layers are enabled for
-#   every tested application with the "settings put global gpu_debug_*" commands and are disabled
-#   again when the test run is over. Without it only the messages of the Vulkan driver itself are
-#   verified, which is still enough to detect a device lost, an out of memory or a failed swapchain.
-#
-# Note on the emulator start:
-#   When no device is connected and no device serial is given, an Android emulator is started for the
-#   test run with the AVD given by --avd, or with the first AVD whose ABI matches the tested packages,
-#   and it is shut down when the run is over, unless --keep-emulator is given. An emulator which is
-#   still booting is waited for instead of starting another one. Use --no-emulator to fail instead.
-#
-# Note on the GPU mode of the emulator:
-#   The emulator must be started in the host rendering mode ("-gpu host"), which passes the Vulkan
-#   commands of the guest to the Vulkan driver of the machine, as the emulator started by this script is:
-#
-#     $ANDROID_HOME/emulator/emulator -avd <AVD> -gpu host -no-snapshot -no-audio -no-boot-anim -crash-report-mode never
-#
-#   The software rendering mode ("-gpu swiftshader_indirect") runs the applications too, far more
-#   slowly, but is no more dependable than the host one: the emulator crash described above takes
-#   them down there as well. An application which fails to initialize Vulkan keeps its process alive
-#   and renders nothing, which is why the error patterns below match the messages Methane reports
-#   itself, like "Render Context Initialization Error", and not only the exit of the process.
+# The Vulkan debug output of an application is written to the Android log and is captured with the rest
+# of its output, an emulator is started for the run when no device is connected and shut down afterwards,
+# and the Khronos validation layers are enabled for every application with --validation-layer-app or
+# packaged into the APK with METHANE_ANDROID_VALIDATION_LAYERS_ENABLED - all described in
+# Modules/Platform/Android/README.md, together with the emulator crash to expect under the tutorials.
 
 set -o pipefail
 

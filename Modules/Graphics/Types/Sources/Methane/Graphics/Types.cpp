@@ -34,12 +34,10 @@ Methane graphics type functions implementation.
 namespace Methane::Graphics
 {
 
-// Scissor rect of a frame rect is an intersection of the [offset, offset + dimension_size) range of that rect
-// with the [0, render_attachment_size) range of the render attachment. Both bounds are computed in a signed
-// 64-bit type, so that a frame rect moved partially or completely outside of the render attachment results in
-// a clipped or empty scissor rect, instead of an unsigned integer underflow of its offset or extent.
-// The underflowed extent used to be rejected by the graphics API validation, for example a UI text block
-// laid out to the right of a narrow window produced a huge scissor extent close to 2^32.
+// A scissor rect is the intersection of the [offset, offset + dimension_size) range of a frame rect with the
+// [0, render_attachment_size) range of the render attachment. Both bounds are computed in a signed 64-bit
+// type, so that a frame rect outside of the attachment is clipped to an empty scissor rect instead of
+// underflowing its unsigned offset or extent, which the graphics API validation rejects.
 
 [[nodiscard]]
 inline uint32_t GetNormalizedDimensionOffset(int32_t offset, uint32_t render_attachment_size)

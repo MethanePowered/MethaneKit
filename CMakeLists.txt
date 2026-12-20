@@ -133,14 +133,10 @@ set(RESOURCES_DIR         "${CMAKE_CURRENT_SOURCE_DIR}/Resources")
 # CMake configuration settings
 set(CMAKE_CXX_STANDARD 20)
 
-# No sources of Methane Kit or of its external dependencies declare or import C++ modules, so that
-# the C++20 sources are not scanned for them and the standard library module is not provided to any
-# target. Scanning is enabled by default for the C++20 targets built with the Ninja generators, and
-# CMake 4.5 discovers "import std" support of the compiler on its own as a part of it, which resolves
-# the standard library module of the build host when the Android NDK toolchain is used: the scan of
-# that module then fails to compile for the Android target. Disabling the scan also saves the time it
-# takes for every source file. NOTE: CMAKE_CXX_MODULE_STD alone does not prevent this, because the
-# synthetic target of the standard library module is created by the scan itself.
+# Nothing in Methane Kit or in its dependencies declares or imports a C++ module, so that the module scan
+# the Ninja generators enable by default is disabled: CMake 4.5 discovers "import std" as a part of it and
+# resolves the standard library module of the build host, which then fails to compile for an Android target.
+# NOTE: CMAKE_CXX_MODULE_STD alone does not prevent this, the scan itself creates that synthetic target.
 set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 set(CMAKE_CXX_MODULE_STD OFF)
 set(CTEST_OUTPUT_ON_FAILURE ON)

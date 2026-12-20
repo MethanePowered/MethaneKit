@@ -202,12 +202,9 @@ bool CommandQueueTracking::IsFrontListExecutingOnFrameIndex(const Opt<Data::Inde
 bool CommandQueueTracking::IsExecutingOnFrameIndex(const Opt<Data::Index>& frame_index) const noexcept
 {
     META_FUNCTION_TASK();
-    // Command list sets are completed strictly in submission (FIFO) order, so a specific target frame_index
-    // is not necessarily at the front of the queue - older frames (still executing or already completed, but
-    // not yet popped by this or the background execution-waiting thread) can be queued ahead of it. Stopping
-    // at the first front-queue mismatch (as opposed to draining through it) would silently skip waiting for
-    // the target frame's command lists, leaving them in the 'Executing' state and causing a subsequent Reset()
-    // of their command lists to fail.
+    // The whole queue is searched, because the command list sets of older frames can be queued ahead of the
+    // target one: stopping at the first mismatch would skip waiting for the command lists of that frame,
+    // leaving them 'Executing' and failing their subsequent Reset()
     std::queue<Ptr<CommandListSet>> executing_command_lists = m_executing_command_lists;
     while (!executing_command_lists.empty())
     {
@@ -246,11 +243,9 @@ Ptr<Rhi::ITimestampQueryPool> CommandQueueTracking::GetInitializedTimestampQuery
 Ptr<CommandListSet> CommandQueueTracking::PopNextExecutingCommandListSet()
 {
     META_FUNCTION_TASK();
-    // The wait is performed here, while still holding the queue lock, so that popping a command list set
-    // out of the queue and actually completing it are one atomic step from the point of view of other
-    // callers (WaitUntilCompleted/CompleteExecution) - otherwise a concurrent caller could observe the
-    // entry as already gone from the queue while it is still in the 'Executing' state, and skip waiting
-    // for it, leading to a later Reset() of its command lists failing.
+    // The wait is done while still holding the queue lock, so that popping a command list set and
+    // completing it are one atomic step for the other callers: one of them could otherwise find the entry
+    // gone from the queue while it is still 'Executing' and skip waiting for it
     std::scoped_lock lock_guard(m_executing_command_lists_mutex);
     if (m_executing_command_lists.empty())
         return {};
@@ -265,16 +260,10 @@ Ptr<CommandListSet> CommandQueueTracking::PopNextExecutingCommandListSet()
 void CommandQueueTracking::CompleteCommandListSetExecution(CommandListSet&)
 {
     META_FUNCTION_TASK();
-    // NOTE: the completed command list set was already popped out of the executing queue by
-    // PopNextExecutingCommandListSet(), atomically with waiting for its completion, and it must NOT be
-    // popped here once more. The executing command lists mutex is released by the time this method is
-    // called, so the main thread may have already re-executed the very same command list set object for
-    // the next frame with the same frame buffer index, pushing it back to the front of the queue.
-    // Popping the queue front here used to drop that new execution out of tracking, after which
-    // WaitUntilCompleted() did not wait for it (IsExecutingOnFrameIndex() found nothing to wait for)
-    // and the following Reset() of its command lists threw an exception on the 'Executing' state.
-    // This method is kept as an extension point for the native command queue implementations,
-    // which need to release per-execution resources of the completed command list set.
+    // NOTE: the completed command list set was already popped by PopNextExecutingCommandListSet() and must
+    //       NOT be popped here once more: the queue mutex is released by now, so that the main thread may
+    //       have pushed the very same set back for the next frame, and popping it would drop that execution
+    //       out of tracking. This method is an extension point for the native command queues.
 }
 
 void CommandQueueTracking::ShutdownQueueExecution()

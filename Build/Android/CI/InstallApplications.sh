@@ -6,18 +6,12 @@
 #   BUILD_DIR is either a CMake build directory (Build/Output/<PRESET>/Build),
 #   an install directory or any parent directory containing built Methane APK packages.
 #
-# Applications are searched as "Methane*.apk" packages under the BUILD_DIR/Apps sub-directory,
-# or under the whole BUILD_DIR when no "Apps" sub-directory is present. The intermediate packages
-# of the APK packaging steps, which are kept in the "Apk" sub-directories, are skipped: only the
-# final signed package of every application is installed.
+# Only the final signed "Methane*.apk" package of every application is installed: the package discovery,
+# the device connection and the installation are shared with RunApplicationsTest.sh of this directory,
+# see ApplicationsCommon.sh.
 #
-# Unlike Build/Android/CI/RunApplicationsTest.sh, which runs every application and verifies its
-# output, this script only installs the packages and never starts an emulator of its own: an
-# emulator installed to and then shut down again would leave nothing behind. Start the emulator
-# first, or connect a device with USB debugging enabled, and run this script afterwards.
-#
-# The package discovery, the device connection and the installation itself are shared with that
-# script, see ApplicationsCommon.sh of this directory.
+# Unlike that script, this one never starts an emulator of its own, because an emulator installed to and
+# then shut down again would leave nothing behind: start one or connect a device first.
 
 set -o pipefail
 

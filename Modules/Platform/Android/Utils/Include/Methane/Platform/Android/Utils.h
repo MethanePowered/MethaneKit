@@ -29,13 +29,10 @@ Android platform utility functions.
 namespace Methane::Platform::Android
 {
 
-// Android applications are packaged in the APK and are run by the Native Activity, so that there is
-// no executable file and no resource directory which could be found from the process itself.
-// These locations are taken from the ANativeActivity instance by Android::App during construction
-// and are set here to be returned by the platform-independent Methane::Platform::Utils functions:
-//   - GetExecutableDir()      returns the internal data directory of the application
-//   - GetExecutableFileName() returns the name of the application package
-//   - GetResourceDir()        returns the internal data directory of the application
+// An APK run by the Native Activity has no executable file and no resource directory of its own, so that
+// Android::App takes these locations from the ANativeActivity and sets them here for the platform-
+// independent Methane::Platform::Utils functions: the internal data directory of the application is
+// returned by GetExecutableDir() and GetResourceDir(), its package name by GetExecutableFileName().
 void SetApplicationDataDir(std::string_view data_dir);
 void SetApplicationPackageName(std::string_view package_name);
 

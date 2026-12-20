@@ -98,14 +98,10 @@ function(get_android_platform_jar ANDROID_SDK_DIR OUT_PLATFORM_JAR)
     set(${OUT_PLATFORM_JAR} "" PARENT_SCOPE)
 endfunction()
 
-# Returns the "bin" directory of the Java Development Kit, which runs the "jar", "keytool" and "apksigner"
-# tools used for APK packaging, looking for it in the following order:
-#   1. JAVA_HOME environment variable;
-#   2. "/usr/libexec/java_home" on MacOS, which reports the installed JDK;
-#   3. Java runtime bundled with Android Studio, which is often the only JDK on the Android developer host.
-# An empty result means that the Java tools should be looked up in PATH. On MacOS the PATH lookup is
-# not done: "/usr/bin/java", "/usr/bin/jar" and "/usr/bin/keytool" are always present there, but they
-# are only stubs which fail with "Unable to locate a Java Runtime" error when no JDK is installed.
+# Returns the "bin" directory of the JDK running the "jar", "keytool" and "apksigner" tools of the APK
+# packaging, taken from JAVA_HOME, then from "/usr/libexec/java_home" on MacOS, then from the Java runtime
+# of Android Studio. An empty result means a lookup in PATH, which is not done on MacOS, where "/usr/bin"
+# always holds stubs failing with "Unable to locate a Java Runtime" when no JDK is installed.
 function(get_java_bin_dir OUT_JAVA_BIN_DIR)
     set(JAVA_HOME_DIRS "$ENV{JAVA_HOME}")
 

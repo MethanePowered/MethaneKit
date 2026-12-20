@@ -32,11 +32,9 @@ struct android_app; // Native Activity application instance from the Android Nat
 namespace Methane::Platform
 {
 
-// NOTE: Android destroys the native window every time the application goes to background and creates
-//       a new one when it returns to foreground, so that the window is intentionally NOT stored in the
-//       environment. Instead it is requested from the Native Activity application instance on demand,
-//       which keeps the environment copy stored by the render context valid across the application
-//       life-cycle and lets the Vulkan surface be re-created for the new window after resume.
+// NOTE: the native window is intentionally NOT stored here, but requested from the Native Activity on
+//       demand, because Android destroys it when the application goes to the background and creates a
+//       new one on resume, see Modules/Platform/Android/README.md
 struct AppEnvironment
 {
     android_app* app_ptr = nullptr;

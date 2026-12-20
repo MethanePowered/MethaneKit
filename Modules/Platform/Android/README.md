@@ -41,7 +41,7 @@ be re-created for the new window after resume — see
 [Vulkan/Android/PlatformExt.cpp](../../Graphics/RHI/Vulkan/Sources/Methane/Graphics/Vulkan/Android/PlatformExt.cpp),
 which creates the surface with the `VK_KHR_android_surface` extension.
 
-Three properties of that surface differ from the desktop platforms and are handled in
+Four properties of that surface differ from the desktop platforms and are handled in
 [Vulkan/RenderContext.cpp](../../Graphics/RHI/Vulkan/Sources/Methane/Graphics/Vulkan/RenderContext.cpp):
 
 - **Surface format**: the Vulkan implementation of Android enumerates the formats of a window surface
@@ -52,6 +52,9 @@ Three properties of that surface differ from the desktop platforms and are handl
   application has rotated the rendered content itself. Methane renders in the coordinates of the
   application view, so the swap-chain is created with the identity transform whenever the surface
   supports it and the presentation engine performs the rotation.
+- **Composite alpha**: Methane presents opaque frames, but an Android window surface supports the
+  inherit mode alone, which leaves the blending to the window system, where the Native Activity window
+  is opaque anyway, so that the first supported mode is taken instead of failing on the opaque one.
 - **Surface capabilities are sampled once**: Android reads the geometry and the display transform of
   the native window when the window surface is created and keeps reporting them as the capabilities
   of that surface. After the display is rotated, the application view is resized to the new size

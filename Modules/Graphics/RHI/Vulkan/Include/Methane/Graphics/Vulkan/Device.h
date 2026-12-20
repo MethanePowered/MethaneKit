@@ -81,12 +81,9 @@ private:
     mutable std::vector<uint32_t> m_shared_claims_counts;
     mutable uint32_t              m_next_shared_queue_index = 0U;
 
-    // Submissions to one Vulkan queue have to be synchronized externally, which the command queues sharing
-    // it do with the mutex of its index, kept here because the reservation is what they have in common and
-    // outlives every command queue using it. The deque is grown by IncrementQueuesCount() without moving
-    // the mutexes it holds, which a vector could not do and a mutex would not allow, so that the references
-    // taken by the command queues stay valid. It is guarded by m_free_indices_mutex, like the free
-    // indices which are claimed and released together with these mutexes.
+    // Mutex per queue index, synchronizing the submissions of the command queues sharing one Vulkan queue.
+    // A deque is used, because it is grown by IncrementQueuesCount() without moving the mutexes it holds,
+    // keeping the references taken by the command queues valid. Guarded by m_free_indices_mutex.
     mutable std::deque<std::mutex> m_queue_mutexes;
 };
 

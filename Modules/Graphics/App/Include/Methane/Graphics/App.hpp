@@ -112,14 +112,9 @@ public:
             return false;
 
         // Save frame and depth textures restore information and delete obsolete resources.
-        // NOTE: the information saved by a resize which has failed with AppViewResizeRequiredError is kept
-        //       until that resize is re-applied by the platform application, because the textures it
-        //       describes were already released by the failed resize and can not be described again, while
-        //       the render context can be left without the frame buffers they are restored from: the
-        //       Vulkan RHI reports that error from Resize() also before a new swapchain has been created,
-        //       when the extent of an Android window surface is still outdated after the surface has been
-        //       re-created for the rotated display. Rendering is blocked until the resize is re-applied,
-        //       so that the textures released here are not dereferenced while the restore is pending.
+        // NOTE: a resize failed with AppViewResizeRequiredError can leave the render context without the
+        //       frame buffers to restore the textures from, so that the information of the released ones
+        //       is kept until the resize is re-applied, with the rendering blocked until then.
         if (!m_is_frame_restore_pending)
         {
             m_frame_restore_infos.clear();
@@ -198,8 +193,7 @@ private:
 
     std::vector<FrameT> m_frames;
 
-    // Restore information of the frame and depth textures released by a resize which has failed with
-    // AppViewResizeRequiredError, kept until that resize is re-applied, see Resize() above
+    // Textures released by a failed resize, restored by the resize re-applied after it, see Resize()
     std::vector<ResourceRestoreInfo> m_frame_restore_infos;
     Opt<ResourceRestoreInfo>         m_depth_restore_info_opt;
     bool                             m_is_frame_restore_pending = false;

@@ -358,12 +358,10 @@ vk::UniquePipeline RenderState::CreateNativePipeline(const ViewState* view_state
         settings.blending_color.AsArray()
     );
 
-    // Primitive restart can not be disabled in Metal, so MoltenVK reports warning
-    // "VK_ERROR_FEATURE_NOT_PRESENT: Metal does not support disabling primitive restart" for the pipelines created
-    // with 'primitiveRestartEnable = false' and with either the strip or the dynamic primitive topology.
-    // So primitive restart is enabled in these pipelines on the devices which can not disable it, to match behavior
-    // of the underlying graphics API. Primitive restart is not enabled for the list topologies, because it is allowed
-    // only with the VK_EXT_primitive_topology_list_restart extension and it does not affect rendering of the lists.
+    // Metal can not disable the primitive restart, which MoltenVK warns about for a strip or dynamic topology
+    // pipeline created with 'primitiveRestartEnable = false', so that it is enabled on the devices which can
+    // not disable it, to match the behavior of the underlying graphics API. It is left disabled for the list
+    // topologies, where it needs the VK_EXT_primitive_topology_list_restart extension and changes nothing.
     const Device& device = m_vk_render_context.GetVulkanDevice();
     const bool is_dynamic_topology = !render_primitive_opt.has_value();
     const bool is_strip_topology   = render_primitive_opt == Rhi::RenderPrimitive::LineStrip ||

@@ -348,15 +348,10 @@ Device::Device(const vk::PhysicalDevice& vk_physical_device, const vk::SurfaceKH
 
     m_vk_unique_device = vk_physical_device.createDeviceUnique(vk_device_info);
 
-    // NOTE: VULKAN_HPP_DEFAULT_DISPATCHER is intentionally NOT specialized with the created device here.
-    //       System::UpdateGpuDevices() constructs a Device for every physical device in the system, and the
-    //       default dispatcher is a single global object: VULKAN_HPP_DEFAULT_DISPATCHER.init(vk::Device) would
-    //       resolve all device-level entry points via vkGetDeviceProcAddr for that one device, so the device
-    //       constructed last would silently win. On a multi-GPU system (e.g. NVIDIA + AMD) the rendering device
-    //       would then dispatch its calls into another vendor's ICD, which returns garbage or crashes.
-    //       The instance-level pointers loaded by System's VULKAN_HPP_DEFAULT_DISPATCHER.init(vk::Instance)
-    //       are loader trampolines which dispatch to the ICD owning the handle passed in, so they are valid
-    //       for every device, at the cost of one extra indirection per call.
+    // NOTE: VULKAN_HPP_DEFAULT_DISPATCHER is intentionally NOT specialized with the created device: it is
+    //       one global object, so that the device constructed last by System::UpdateGpuDevices() would win
+    //       and dispatch into another vendor's ICD on a multi-GPU system. The instance-level pointers loaded
+    //       by System are loader trampolines, valid for every device at one extra indirection per call.
 }
 
 Ptr<Rhi::IRenderContext> Device::CreateRenderContext(const Methane::Platform::AppEnvironment& env, tf::Executor& parallel_executor, const Rhi::RenderContextSettings& settings)
@@ -452,14 +447,10 @@ void Device::ReserveQueueFamily(Rhi::CommandListType cmd_list_type, uint32_t que
     std::optional<uint32_t> vk_queue_family_index = FindQueueFamily(m_vk_queue_family_properties, queue_flags, queues_count,
                                                                     reserved_queues_count_per_family, m_vk_physical_device, vk_surface);
 
-    // NOTE: the Vulkan specification requires a device to expose a queue family with both graphics and
-    //       compute support, but never requires more than a single queue in it, while the default device
-    //       capabilities ask for a render, a transfer and a compute queue, one of each. A device with
-    //       fewer queues than that is used with its queues shared between the command list types instead
-    //       of being rejected as incompatible, which is what the software rendering device of the Android
-    //       emulator and the mobile GPUs exposing one queue family need. The command queues sharing one
-    //       Vulkan queue serialize their submissions with the mutex of the reservation, because
-    //       vkQueueSubmit and vkQueuePresentKHR require their queue to be synchronized externally.
+    // NOTE: the Vulkan specification never requires more than a single queue in a family, while the
+    //       default device capabilities ask for a render, a transfer and a compute queue, so that a
+    //       device with fewer queues shares them between the command list types instead of being
+    //       rejected as incompatible, see Modules/Graphics/RHI/README.md
     const bool is_queue_sharing_required = !vk_queue_family_index.has_value();
     if (is_queue_sharing_required)
     {

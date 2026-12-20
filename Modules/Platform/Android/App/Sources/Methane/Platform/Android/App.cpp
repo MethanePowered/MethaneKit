@@ -66,10 +66,8 @@ namespace pin = Methane::Platform::Input;
 
 // Density of the "medium" screen used as a base of the content scaling factor calculation
 // NOTE: ACONFIGURATION_DENSITY_DEFAULT is 0 and not the 160 dpi of the density-independent pixel,
-//       which is ACONFIGURATION_DENSITY_MEDIUM: dividing by the former gave an infinite content
-//       scaling factor, which made every conversion between dots and pixels of the user interface
-//       degenerate, so that the heads-up display and the badge were laid out with a zero size and
-//       an origin of INT32_MIN and the viewport of their render commands was rejected by Vulkan.
+//       which is ACONFIGURATION_DENSITY_MEDIUM: dividing by it gave an infinite content scaling
+//       factor, degenerating every conversion between the dots and the pixels of the interface.
 static constexpr int32_t g_default_display_density = ACONFIGURATION_DENSITY_MEDIUM; // 160 dpi
 
 // Number of attempts to re-apply the application view size which is required to continue rendering,
@@ -483,11 +481,9 @@ void App::ResizeView(const Data::FrameSize& frame_size)
 {
     META_FUNCTION_TASK();
 
-    // A resize which has failed has already stored its frame size in the base application, so that
-    // repeating it with the same size would be skipped as a no-op and would only clear the flag
-    // blocking the rendering, leaving the render context with the swapchain it reported out of date.
-    // The stored frame size is discarded here, so that re-applying the view size always re-creates
-    // the swapchain from the current surface properties, also when the window size has not changed.
+    // A failed resize has already stored its frame size, so that repeating it would be skipped as a
+    // no-op, leaving the render context with the swapchain it reported out of date. That size is
+    // discarded, so that the re-applied resize always re-creates the swapchain from the surface.
     if (IsViewResizeRequired())
     {
         DiscardFrameSize();
