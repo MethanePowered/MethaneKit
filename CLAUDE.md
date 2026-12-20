@@ -138,6 +138,17 @@ Note `Apps/02-HelloCube` and `Apps/07-ParallelRendering` each build **two** exec
 
 ## Conventions
 
+### IMPORTANT: keep comments short
+
+A comment is read by a human reviewer, so it must be as short and as simple as the understanding of
+the code allows. Say what the code cannot say itself — why it is written this way — and stop there.
+Keep an inline comment to 1-3 lines and a `NOTE:` block to 3-4 at most; do not retell the call chain,
+the symptom of a bug or the history of a fix, which belong in the commit message or the issue.
+
+A description which is genuinely longer than that belongs in the `README.md` of the module it describes,
+next to its code — [Modules/Platform/Android/README.md](Modules/Platform/Android/README.md) and the other
+module READMEs — with the comment in the code reduced to a sentence pointing at it.
+
 - Namespaces mirror directories: `Methane::Graphics::Vulkan`, `Methane::Data`, `Methane::Platform`, `Methane::Graphics::Rhi`.
 - Platform-specific sources sit in a `Windows/` / `Linux/` / `MacOS/` / `Apple/` subdirectory and are picked up by `get_platform_dir()`; on Apple the extension becomes `.mm`.
 - Nearly every function body opens with `META_FUNCTION_TASK();` — the instrumentation hook for Tracy/ITT. Keep it when adding functions.
