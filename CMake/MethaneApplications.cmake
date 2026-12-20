@@ -178,9 +178,10 @@ function(add_methane_application)
                 -u ANativeActivity_onCreate
         )
 
-        set(ICONS_DIR ${METHANE_KIT_SOURCE_DIR}/Resources/Icons)
-        file(GLOB ICON_FILES "${ICONS_DIR}/Methane*.png")
-        add_methane_embedded_icons(${APP_TARGET} "${ICONS_DIR}" "${ICON_FILES}")
+        # NOTE: no icons are embedded in an Android application. The embedded icons are used to set
+        #       the window icon, which only the Linux application does, while Android shows the
+        #       launcher icon of the APK package instead, added to it from Resources/Icons/Android
+        #       by add_methane_application_apk() in MethaneAndroidPackaging.cmake.
 
     else() # Linux
 
