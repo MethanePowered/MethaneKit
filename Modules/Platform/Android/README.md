@@ -147,6 +147,12 @@ started emulator, since an emulator installed to and then shut down again would 
 ./Build/Android/CI/InstallApplications.sh -c Debug Build/Output/Ninja-And-Sim-VK-Default/Build
 ```
 
+Both scripts share the search of the application packages in a build directory, the Android SDK tools
+and device discovery and the installation itself, which are kept in
+[Build/Android/CI/ApplicationsCommon.sh](../../../Build/Android/CI/ApplicationsCommon.sh) and sourced
+by each of them, so that both take the same build directory, the same `-c` configuration and the same
+`-i` and `-x` application filters.
+
 [Build/Android/CI/RunApplicationsTest.sh](../../../Build/Android/CI/RunApplicationsTest.sh) installs
 and runs every application built in a CMake build directory on a connected device or emulator one by
 one, and verifies that none of them exits early, crashes or writes a Vulkan error to the Android log.
