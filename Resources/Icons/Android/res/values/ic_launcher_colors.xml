@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Background layer of the adaptive launcher icon: the Methane logo is drawn with
+         no background of its own, and both its red and its blue spheres stay legible
+         on white, whatever the icon shape the launcher of the device masks it to. -->
+    <color name="ic_launcher_background">#FFFFFFFF</color>
+</resources>

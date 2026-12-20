@@ -27,6 +27,7 @@ Code scope measurement timer with aggregating and averaging of timings.
 #include <sstream>
 #include <chrono>
 #include <cassert>
+#include <cstdint>
 
 namespace Methane
 {
@@ -106,7 +107,11 @@ void ScopeTimer::Aggregator::AddScopeTiming(const Registration& scope_registrati
     ITT_COUNTER_VALUE(m_counters_by_scope_id[scope_registration.id], std::chrono::duration_cast<std::chrono::nanoseconds>(duration).count());
 
 #ifdef TRACY_ENABLE
-    TracyPlot(scope_registration.name, std::chrono::duration_cast<std::chrono::nanoseconds>(duration).count());
+    // NOTE: the duration is cast to int64_t explicitly, because Tracy overloads the plotted value for
+    //       int64_t, float and double, while the representation type of std::chrono::nanoseconds is
+    //       "long long" and int64_t is "long" in the LP64 data model used by 64-bit Android ABIs,
+    //       which makes the call ambiguous there without the cast.
+    TracyPlot(scope_registration.name, static_cast<int64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(duration).count()));
 #endif
 
     if (scope_registration.id >= m_timing_by_scope_id.size())

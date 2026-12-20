@@ -216,12 +216,10 @@ Rhi::ITimestampQueryPool::CalibratedTimestamps TimestampQueryPool::Calibrate()
 {
     META_FUNCTION_TASK();
 
-    // Number of attempts to sample CPU-GPU timestamps with a deviation below the acceptable maximum.
-    // The retry loop must be bounded: the maximum deviation is measured on an idle device in the constructor,
-    // while under load (with all command queues calibrating concurrently) the driver may keep reporting
-    // a larger deviation indefinitely. Calibrate() is called from the command queue tracking thread,
-    // so looping here forever would stop completion of all command lists executing in that queue
-    // and hang any thread waiting for them (see CommandQueueTracking::WaitForExecution).
+    // Number of attempts to sample CPU-GPU timestamps with a deviation below the acceptable maximum, which
+    // is measured on an idle device, so that the driver may keep reporting a larger one indefinitely under
+    // load. The loop is bounded, because Calibrate() runs on the command queue tracking thread and would
+    // otherwise stop the completion of every command list executing in that queue.
     constexpr uint32_t max_calibration_attempts = 16U;
 
     const vk::Device& vk_device = GetVulkanCommandQueue().GetVulkanDevice().GetNativeDevice();

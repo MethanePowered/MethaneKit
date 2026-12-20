@@ -14,20 +14,13 @@
 # and their bundled executables are launched directly to capture their console output.
 #
 # Note on debug output:
-#   Graphics API validation messages (DirectX 12, Vulkan and Metal) are printed by Methane to the
-#   platform debug output, which is not visible in console on Windows (OutputDebugString) and is
-#   written to the system log on MacOS (NSLog). Applications are run with the command line option
-#   "--print_debug_messages_to_console", which redirects these messages to the console output,
-#   so that they are captured in the application log (see --no-debug-messages-to-console to disable).
-#   The Khronos validation layer is additionally redirected to stdout with VK_KHRONOS_VALIDATION_*
-#   environment variables (see --no-gfx-validation-env).
+#   Graphics API validation messages are printed by Methane to the platform debug output, which the
+#   applications are asked to redirect to the console with "--print_debug_messages_to_console", and the
+#   Khronos validation layer is redirected to stdout with the VK_KHRONOS_VALIDATION_* variables.
 #
-#   On MacOS the Metal API validation layer is enabled with MTL_DEBUG_LAYER=1 and the GPU shader
-#   validation layer is enabled with MTL_SHADER_VALIDATION=1. Metal provides no callback to intercept
-#   the API validation messages: they are printed by Metal itself with NSLog or raise an assertion
-#   failure, so both message forms are matched by the patterns below. Command buffer execution errors
-#   and GPU shader validation messages are printed by Methane to the platform debug output the same
-#   way as it is done for DirectX 12 and Vulkan (see Methane::Graphics::Metal::PrintCommandBufferDebugMessages).
+#   On MacOS the Metal validation layers are enabled with MTL_DEBUG_LAYER=1 and MTL_SHADER_VALIDATION=1.
+#   Metal offers no callback for its API validation messages, which it prints with NSLog itself or
+#   raises an assertion failure for, so that both forms are matched by the patterns below.
 
 set -o pipefail
 
@@ -66,9 +59,12 @@ EXTRA_IGNORE_PATTERNS=()
 # Error patterns matched (as extended regular expressions) in the application output.
 # NOTE: patterns are matched by awk, so POSIX ERE syntax is used without GNU extensions.
 ERROR_PATTERNS=(
-    '^Error [A-Za-z]'                 # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
-    '^Corruption [A-Za-z]'            # Methane DirectX 12 debug message callback of Corruption severity
+    '^Error [{A-Za-z]'                 # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
+    '^Corruption [{A-Za-z]'            # Methane DirectX 12 debug message callback of Corruption severity
     'Validation Error'                # Khronos validation layer direct output
+    # Message of Error type reported by Methane itself through Alert(), written as "<title>: <information>"
+    # with a title of "<stage> Error" built by ExecuteWithErrorHandling(), e.g. "Application Rendering Error: ..."
+    '^[A-Z][A-Za-z]*( [A-Za-z]+)* Error: '
     'VALIDATION.*ERROR'
     'D3D12 ERROR'                     # DirectX 12 debug layer printed by debugger or debug output monitor
     'D3D12 CORRUPTION'
@@ -105,7 +101,7 @@ ERROR_PATTERNS=(
 
 # Warning patterns are only reported, unless --fail-on-warnings is used.
 WARNING_PATTERNS=(
-    '^Warning [A-Za-z]'               # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
+    '^Warning [{A-Za-z]'               # Methane Vulkan debug-utils messenger and DirectX 12 debug message callback
     'D3D12 WARNING'
     'DXGI WARNING'
     'Performance Warning'
@@ -458,6 +454,8 @@ resolve_app_executable() { # $1 - discovered application path
     fi
 }
 
+# NOTE: the selected path is returned through the standard output, so the messages printed by
+#       this function go to the standard error and do not end up in the captured result.
 select_app_by_config() { # $1 - app name, $2... - candidate paths of the same application
     local app_name="$1"
     shift
@@ -472,7 +470,7 @@ select_app_by_config() { # $1 - app name, $2... - candidate paths of the same ap
             esac
         done
         if [ -z "$selected" ]; then
-            print_verbose "No '$CONFIG_NAME' configuration binary found for $app_name, using the most recently built one."
+            print_verbose "No '$CONFIG_NAME' configuration binary found for $app_name, using the most recently built one." >&2
         fi
     fi
 
@@ -480,7 +478,7 @@ select_app_by_config() { # $1 - app name, $2... - candidate paths of the same ap
         # Multiple configurations are built in the same directory: take the most recent one
         selected=$(ls -td "${candidates[@]}" 2>/dev/null | head -n 1)
         if [ ${#candidates[@]} -gt 1 ]; then
-            print_verbose "Selected the most recently built binary of $app_name: $selected"
+            print_verbose "Selected the most recently built binary of $app_name: $selected" >&2
         fi
     fi
     echo "$selected"

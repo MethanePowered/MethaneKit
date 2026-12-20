@@ -45,6 +45,7 @@ Vulkan implementation of the render context interface.
 #include <ranges>
 #include <algorithm>
 #include <cassert>
+#include <mutex>
 
 namespace Methane::Graphics::Vulkan
 {
@@ -195,7 +196,39 @@ void RenderContext::Resize(const FrameSize& frame_size)
 
     Context<Base::RenderContext>::Resize(frame_size);
 
-    InitializeNativeSwapchain();
+    try
+    {
+#ifdef __ANDROID__
+        // NOTE: an Android window surface samples the geometry of its window once, when it is created, so
+        //       that it keeps reporting the extent of the previous orientation after a display rotation,
+        //       which a swapchain created from it would hang the GPU with, see Platform/Android/README.md.
+        //       It is re-created for the very same window to sample the geometry anew.
+        if (IsNativeSurfaceExtentOutdated(frame_size))
+        {
+            ResetNativeSurface();
+
+            // The window geometry can still be in flux, for example when the display is rotated again
+            // while the previous rotation is being applied, so that the rendering is stopped until the
+            // application view is resized once more
+            if (IsNativeSurfaceExtentOutdated(frame_size))
+                throw Methane::Platform::AppViewResizeRequiredError();
+        }
+#endif
+
+        InitializeNativeSwapchain();
+    }
+    catch(const vk::SurfaceLostKHRError&)
+    {
+        // The window of the surface no longer exists, which happens on Android when the application
+        // returns from the background with a new native window, so that the surface is re-created for it.
+        // NOTE: the swapchain is released once again, because the loss can also be reported by the first
+        //       image acquisition of a swapchain InitializeNativeSwapchain() has already created from the
+        //       surface, which has to be destroyed before it (VUID-vkDestroySurfaceKHR-surface-01266).
+        ReleaseNativeSwapchainResources();
+        ResetNativeSurface();
+        InitializeNativeSwapchain();
+    }
+
     UpdateFrameBufferIndex();
 }
 
@@ -217,6 +250,7 @@ void RenderContext::Present()
     vk::Result present_result = vk::Result::eSuccess;
     try
     {
+        std::scoped_lock queue_guard(render_command_queue.GetNativeQueueMutex());
         present_result = render_command_queue.GetNativeQueue().presentKHR(present_info);
     }
     catch(const vk::OutOfDateKHRError&)
@@ -294,17 +328,15 @@ uint32_t RenderContext::GetNextFrameBufferIndex()
     uint32_t frame_sync_index = 0;
     for (uint32_t acquire_attempt = 0U;; ++acquire_attempt)
     {
-        // NOTE: frame-sync pool is destroyed and re-created together with the swapchain, so the ring slot
-        // has to be taken anew on every attempt, because a swapchain reset done in the retry branches below
-        // invalidates all references to the pool elements taken before it.
+        // NOTE: the frame-sync pool is re-created together with the swapchain, so that the ring slot has
+        //       to be taken anew on every attempt: a swapchain reset done below invalidates the references
+        //       to the pool elements taken before it.
         frame_sync_index = Base::RenderContext::GetFrameIndex() % m_frame_sync_pool.size();
         FrameSync& curr_frame_sync = m_frame_sync_pool[frame_sync_index];
 
-        // The image-available semaphore in this ring slot was last signalled for the render submission
-        // targeting frame 'consumer_frame_index'. Vulkan requires that a binary semaphore passed to
-        // acquireNextImageKHR must not have any pending signal or wait operations, so we have to wait
-        // until the GPU has actually finished that submission (not just until it was acquired) before
-        // it can be safely signalled again here (VUID-vkAcquireNextImageKHR-semaphore-01779).
+        // The semaphore of this ring slot was last signalled for the submission of frame
+        // 'consumer_frame_index', and it can not be signalled again until the GPU has finished that
+        // submission (VUID-vkAcquireNextImageKHR-semaphore-01779)
         if (curr_frame_sync.consumer_frame_index.has_value())
         {
             GetVulkanDefaultCommandQueue(Rhi::CommandListType::Render).WaitUntilCompleted(curr_frame_sync.consumer_frame_index);
@@ -324,18 +356,21 @@ uint32_t RenderContext::GetNextFrameBufferIndex()
             break;
 
         case eErrorSurfaceLostKHR:
-            // NOTE: the swapchain created for the lost surface has to be destroyed before the surface itself
-            // (VUID-vkDestroySurfaceKHR-surface-01266), and reset() is used instead of release() used here before,
-            // which only gave up the handle ownership, leaking the surface object and leaving it bound to the window.
-            // Swapchain resources are released and re-initialized directly instead of calling ResetNativeSwapchain(),
-            // because the latter calls UpdateFrameBufferIndex(), which would re-enter this function recursively.
+            // NOTE: the swapchain of the lost surface has to be destroyed before the surface itself
+            //       (VUID-vkDestroySurfaceKHR-surface-01266), and it is re-initialized directly instead of
+            //       with ResetNativeSwapchain(), which would re-enter this function recursively.
             ReleaseNativeSwapchainResources();
-            m_vk_unique_surface.reset();
-            m_vk_unique_surface = Platform::CreateVulkanSurfaceForWindow(static_cast<System&>(Rhi::ISystem::Get()).GetNativeInstance(), m_app_env);
+            ResetNativeSurface();
             InitializeNativeSwapchain();
             // Image was not acquired, and it has to be taken from the newly created swapchain.
             retry_acquire = true;
             break;
+
+        case eErrorOutOfDateKHR:
+            // Swapchain no longer matches the surface properties, which happens for example after the
+            // device rotation on Android: rendering is stopped until the application view is resized,
+            // the same way as it is done for the vk::OutOfDateKHRError thrown from Present() below.
+            throw Methane::Platform::AppViewResizeRequiredError();
 
         case eTimeout:
         case eNotReady:
@@ -386,14 +421,10 @@ vk::SurfaceFormatKHR RenderContext::ChooseSwapSurfaceFormat(const std::vector<vk
 vk::PresentModeKHR RenderContext::ChooseSwapPresentMode(const std::vector<vk::PresentModeKHR>& available_present_modes) const
 {
     META_FUNCTION_TASK();
-    // NOTE: Mailbox is preferred over Immediate when V-Sync is disabled, because it presents the most recent
-    //       frame without tearing. On hybrid-GPU systems this has a known driver-side cost: after the rendering
-    //       device has been switched in runtime and another physical device has presented to this window surface,
-    //       Mailbox presentation is demoted to a path limited to twice the display refresh rate, and nothing
-    //       restores it (swap-chain re-creation, context reset, surface re-creation and window re-positioning were
-    //       all measured to have no effect), while Immediate keeps presenting at the full rate. This is a frame
-    //       rate difference only: frames rendered above the refresh rate are discarded by Mailbox in any case,
-    //       so the displayed image is the same, and tearing-free presentation is kept as the default behavior.
+    // NOTE: Mailbox is preferred over Immediate with V-Sync disabled, because it presents the most recent
+    //       frame without tearing. On a hybrid-GPU system it is demoted by the driver to twice the display
+    //       refresh rate after the rendering device has been switched in runtime, which is a frame rate
+    //       difference only: the frames above the refresh rate are discarded by Mailbox in any case.
     const std::vector<vk::PresentModeKHR> required_present_modes = GetSettings().vsync_enabled
         ? std::vector<vk::PresentModeKHR>{ vk::PresentModeKHR::eFifoRelaxed, vk::PresentModeKHR::eFifo }
         : std::vector<vk::PresentModeKHR>{ vk::PresentModeKHR::eMailbox,     vk::PresentModeKHR::eImmediate };
@@ -443,6 +474,56 @@ vk::Extent2D RenderContext::ChooseSwapExtent(const vk::SurfaceCapabilitiesKHR& s
     );
 }
 
+#ifdef __ANDROID__
+
+bool RenderContext::IsNativeSurfaceExtentOutdated(const FrameSize& frame_size) const
+{
+    META_FUNCTION_TASK();
+    const vk::SurfaceCapabilitiesKHR surface_caps = GetVulkanDevice().GetNativePhysicalDevice().getSurfaceCapabilitiesKHR(GetNativeSurface());
+
+    // The extent of a surface which leaves the choice of the swapchain size to the application can not be
+    // outdated: ChooseSwapExtent() takes the frame size of the render context itself for such a surface.
+    if (surface_caps.currentExtent.width == std::numeric_limits<uint32_t>::max())
+        return false;
+
+    return surface_caps.currentExtent.width  != frame_size.GetWidth() ||
+           surface_caps.currentExtent.height != frame_size.GetHeight();
+}
+
+#endif // __ANDROID__
+
+vk::SurfaceTransformFlagBitsKHR RenderContext::ChooseSwapPreTransform(const vk::SurfaceCapabilitiesKHR& surface_caps)
+{
+    META_FUNCTION_TASK();
+
+    // NOTE: the pre-transform tells the presentation engine which transform the application has applied
+    //       to the content itself. Android reports the display rotation as the current transform of the
+    //       window surface, while Methane renders in the coordinates of the application view, so that the
+    //       identity transform is requested to leave the rotation to the presentation engine.
+    if (surface_caps.supportedTransforms & vk::SurfaceTransformFlagBitsKHR::eIdentity)
+        return vk::SurfaceTransformFlagBitsKHR::eIdentity;
+
+    return surface_caps.currentTransform;
+}
+
+vk::CompositeAlphaFlagBitsKHR RenderContext::ChooseSwapCompositeAlpha(const vk::SurfaceCapabilitiesKHR& surface_caps)
+{
+    META_FUNCTION_TASK();
+
+    // NOTE: Methane presents opaque frames, but an Android window surface supports the inherit mode
+    //       alone, which leaves the blending to the window system, where the Native Activity window is
+    //       opaque anyway, so that the first supported mode is taken instead of failing on the opaque one.
+    using enum vk::CompositeAlphaFlagBitsKHR;
+    for (const vk::CompositeAlphaFlagBitsKHR composite_alpha : { eOpaque, eInherit, ePreMultiplied, ePostMultiplied })
+    {
+        if (surface_caps.supportedCompositeAlpha & composite_alpha)
+            return composite_alpha;
+    }
+
+    META_UNEXPECTED_RETURN_DESCR(static_cast<uint32_t>(surface_caps.supportedCompositeAlpha),
+                                 eOpaque, "window surface supports no known composite alpha mode");
+}
+
 RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::PresentModeKHR> forced_present_mode_opt) const
 {
     META_FUNCTION_TASK();
@@ -478,8 +559,8 @@ RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::Pres
                 1,
                 vk::ImageUsageFlagBits::eColorAttachment,
                 vk::SharingMode::eExclusive, 0, nullptr,
-                swap_chain_support.capabilities.currentTransform,
-                vk::CompositeAlphaFlagBitsKHR::eOpaque,
+                ChooseSwapPreTransform(swap_chain_support.capabilities),
+                ChooseSwapCompositeAlpha(swap_chain_support.capabilities),
                 swap_present_mode,
                 true
             )
@@ -488,6 +569,15 @@ RenderContext::NativeSwapchain RenderContext::CreateNativeSwapchain(Opt<vk::Pres
         swap_extent,
         image_count
     };
+}
+
+void RenderContext::ResetNativeSurface()
+{
+    META_FUNCTION_TASK();
+    // NOTE: reset() is used instead of release() used here before, which only gave up the handle ownership,
+    //       leaking the surface object and leaving it bound to the window it was created for.
+    m_vk_unique_surface.reset();
+    m_vk_unique_surface = Platform::CreateVulkanSurfaceForWindow(static_cast<System&>(Rhi::ISystem::Get()).GetNativeInstance(), m_app_env);
 }
 
 void RenderContext::InitializeNativeSwapchain()
@@ -525,9 +615,21 @@ void RenderContext::InitializeNativeSwapchain()
 
     // Acquire first image from swapchain
     const vk::UniqueFence first_image_fence = m_vk_device.createFenceUnique(vk::FenceCreateInfo());
-    const vk::ResultValue<uint32_t> first_image_acquire_result = m_vk_device.acquireNextImageKHR(GetNativeSwapchain(), std::numeric_limits<uint64_t>::max(), {}, first_image_fence.get());
-    META_CHECK_EQUAL_DESCR(first_image_acquire_result.result, vk::Result::eSuccess, "failed to acquire first image of the just created swapchain");
-    InvalidateFrameBufferIndex(first_image_acquire_result.value);
+    uint32_t first_image_index = 0U;
+    try
+    {
+        const vk::ResultValue<uint32_t> first_image_acquire_result = m_vk_device.acquireNextImageKHR(GetNativeSwapchain(), std::numeric_limits<uint64_t>::max(), {}, first_image_fence.get());
+        META_CHECK_EQUAL_DESCR(first_image_acquire_result.result, vk::Result::eSuccess, "failed to acquire first image of the just created swapchain");
+        first_image_index = first_image_acquire_result.value;
+    }
+    catch(const vk::OutOfDateKHRError&)
+    {
+        // Surface properties no longer match the swapchain just created from them, which happens when the
+        // display is rotated again while the view is being resized, so that the resize of the application
+        // view is requested instead of failing the swapchain initialization
+        throw Methane::Platform::AppViewResizeRequiredError();
+    }
+    InvalidateFrameBufferIndex(first_image_index);
 
     const vk::Result wait_first_image_result = m_vk_device.waitForFences(first_image_fence.get(), true, std::numeric_limits<uint64_t>::max());
     META_CHECK_EQUAL_DESCR(wait_first_image_result, vk::Result::eSuccess, "failed to wait for acquiring first image of the just created swapchain");
@@ -541,14 +643,10 @@ void RenderContext::PrimeSurfacePresentation()
 {
     META_FUNCTION_TASK();
 
-    // Workaround for a presentation failure observed on hybrid-GPU systems when the rendering device is
-    // switched in runtime: once a swap-chain of another physical device has presented to this window surface,
-    // a newly created swap-chain with a non-FIFO present mode (Mailbox or Immediate, used when V-Sync is off)
-    // presents frames with VK_SUCCESS, but the window content is never updated on screen again.
-    // Creating a throw-away FIFO swap-chain for the surface resets that state in the presentation engine,
-    // after which the swap-chain created with the requested present mode presents normally.
-    // FIFO present mode is guaranteed by the Vulkan specification to be supported by any presentable surface.
-    // Priming swap-chain is destroyed immediately when this unique handle goes out of scope.
+    // Workaround for a hybrid-GPU system, where a swap-chain created with a non-FIFO present mode after
+    // another physical device has presented to this surface presents with VK_SUCCESS, but never updates the
+    // window content again. A throw-away FIFO swap-chain, which any presentable surface supports, resets
+    // that state in the presentation engine and is destroyed as soon as this handle goes out of scope.
     const NativeSwapchain priming_swapchain = CreateNativeSwapchain(vk::PresentModeKHR::eFifo);
     META_UNUSED(priming_swapchain);
 }

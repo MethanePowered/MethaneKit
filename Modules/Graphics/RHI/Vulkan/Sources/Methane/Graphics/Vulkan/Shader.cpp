@@ -55,13 +55,10 @@ static bool IsHlslReflectionExtension(const char* extension_name)
            std::string_view(extension_name) == "SPV_GOOGLE_user_type";
 }
 
-// Shaders are compiled from HLSL to SPIRV with the '-fspv-reflect' DXC option, which decorates SPIRV byte code
-// with the HLSL reflection information (semantic names, user types and counter buffers) declared by the
-// SPV_GOOGLE_hlsl_functionality1 and SPV_GOOGLE_user_type extensions. HLSL semantic names are used by Methane
-// to match vertex shader inputs with the program input buffer layouts (see InitializeVertexInputDescriptions),
-// but the shader module can be created only when the corresponding device extensions are supported by the driver.
-// So the reflection information is removed from the byte code copy used for the shader module creation, to avoid
-// validation error VUID-VkShaderModuleCreateInfo-pCode-08742, while the original byte code is kept for reflection.
+// SPIRV compiled with the '-fspv-reflect' DXC option is decorated with the HLSL reflection information, which
+// Methane uses to match the vertex shader inputs with the program input buffer layouts, while a shader module
+// can be created from it only on a driver supporting the SPV_GOOGLE_* extensions declaring it. It is removed
+// from the byte code copy of the module (VUID-VkShaderModuleCreateInfo-pCode-08742), but kept for reflection.
 static std::vector<uint32_t> RemoveHlslReflectionFromSpirv(const uint32_t* spirv_data_ptr, size_t spirv_words_count)
 {
     META_FUNCTION_TASK();

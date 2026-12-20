@@ -44,6 +44,11 @@ function(get_platform_os_dir PLATFORM_DIR CPP_EXT)
     if(WIN32)
         set(${PLATFORM_DIR} Windows PARENT_SCOPE)
         set(${CPP_EXT} cpp PARENT_SCOPE)
+    elseif(ANDROID)
+        # NOTE: ANDROID is checked before the Linux fallback below, because the Android NDK
+        #       toolchain defines UNIX and the Bionic C library also defines __linux__
+        set(${PLATFORM_DIR} Android PARENT_SCOPE)
+        set(${CPP_EXT} cpp PARENT_SCOPE)
     elseif(APPLE)
         if(APPLE_MACOS)
             set(${PLATFORM_DIR} MacOS PARENT_SCOPE)
@@ -78,6 +83,23 @@ function(get_platform_arch_dir PLATFORM_ARCH_DIR CPP_EXT)
     endif()
 endfunction()
 
+function(get_host_platform_arch_dir HOST_PLATFORM_ARCH_DIR)
+    # Directory of the pre-built binary tools (like DirectX Shader Compiler) which are run on the
+    # build host, so that it is selected by the host platform instead of the target platform.
+    # It is used when cross-compiling, for example when building for Android.
+    if(CMAKE_HOST_WIN32)
+        if(CMAKE_HOST_SYSTEM_PROCESSOR STREQUAL "x86")
+            set(${HOST_PLATFORM_ARCH_DIR} "Windows-x86" PARENT_SCOPE)
+        else()
+            set(${HOST_PLATFORM_ARCH_DIR} "Windows-x64" PARENT_SCOPE)
+        endif()
+    elseif(CMAKE_HOST_APPLE)
+        set(${HOST_PLATFORM_ARCH_DIR} "MacOS" PARENT_SCOPE)
+    else()
+        set(${HOST_PLATFORM_ARCH_DIR} "Linux" PARENT_SCOPE)
+    endif()
+endfunction()
+
 function(get_native_graphics_apis)
     set(METHANE_GFX_METAL 1 PARENT_SCOPE)   # MacOS default API
     set(METHANE_GFX_DIRECTX 2 PARENT_SCOPE) # Windows default API
@@ -93,6 +115,8 @@ function(get_default_graphics_api GRAPHICS_API)
             set(${GRAPHICS_API} ${METHANE_GFX_DIRECTX} PARENT_SCOPE)
         elseif(APPLE)
             set(${GRAPHICS_API} ${METHANE_GFX_METAL} PARENT_SCOPE)
+        elseif(ANDROID)
+            set(${GRAPHICS_API} ${METHANE_GFX_VULKAN} PARENT_SCOPE) # Android default & only API
         elseif(UNIX)
             set(${GRAPHICS_API} ${METHANE_GFX_VULKAN} PARENT_SCOPE)
         else()

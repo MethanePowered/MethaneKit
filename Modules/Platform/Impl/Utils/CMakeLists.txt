@@ -4,6 +4,8 @@ if(WIN32)
     set(PLATFORM_UTILS_TARGET MethanePlatformUtilsWindows)
 elseif(APPLE)
     set(PLATFORM_UTILS_TARGET MethanePlatformUtilsApple)
+elseif(ANDROID)
+    set(PLATFORM_UTILS_TARGET MethanePlatformUtilsAndroid)
 else() # Linux
     set(PLATFORM_UTILS_TARGET MethanePlatformUtilsLinux)
 endif()

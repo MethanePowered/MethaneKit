@@ -111,33 +111,29 @@ public:
         if (!AppBase::Resize(frame_size, is_minimized))
             return false;
 
-        // Save frame and depth textures restore information and delete obsolete resources
-        std::vector<ResourceRestoreInfo> frame_restore_infos;
-        frame_restore_infos.reserve(m_frames.size());
-        for (FrameT& frame : m_frames)
+        // Save frame and depth textures restore information and delete obsolete resources.
+        // NOTE: a resize failed with AppViewResizeRequiredError can leave the render context without the
+        //       frame buffers to restore the textures from, so that the information of the released ones
+        //       is kept until the resize is re-applied, with the rendering blocked until then.
+        if (!m_is_frame_restore_pending)
         {
-            frame_restore_infos.emplace_back(frame.screen_texture.GetInterface());
-            frame.ReleaseScreenPassAttachmentTextures();
+            m_frame_restore_infos.clear();
+            m_frame_restore_infos.reserve(m_frames.size());
+            for (FrameT& frame : m_frames)
+            {
+                m_frame_restore_infos.emplace_back(frame.screen_texture.GetInterface());
+                frame.ReleaseScreenPassAttachmentTextures();
+            }
+            m_depth_restore_info_opt = ReleaseDepthTexture();
+            m_is_frame_restore_pending = true;
         }
-        const Opt<ResourceRestoreInfo> depth_restore_info_opt = ReleaseDepthTexture();
 
         // Resize render context
         GetRenderContext().Resize(frame_size);
 
         // Restore frame and depth buffers with new size and update textures in render pass settings
-        RestoreDepthTexture(depth_restore_info_opt);
-        for (FrameT& frame : m_frames)
-        {
-            ResourceRestoreInfo& frame_restore_info = frame_restore_infos[frame.index];
-            frame.screen_texture = GetRenderContext().CreateTexture(Rhi::TextureSettings::ForFrameBuffer(GetRenderContext().GetSettings(), frame.index));
-            frame.screen_texture.RestoreDescriptorViews(frame_restore_info.descriptor_by_view_id);
-            frame.screen_texture.SetName(frame_restore_info.name);
-            frame.screen_pass.Update({
-                GetScreenPassAttachments(frame.screen_texture),
-                frame_size
-            });
-        }
-
+        RestoreFrameAndDepthTextures(m_frame_restore_infos, m_depth_restore_info_opt, frame_size);
+        m_is_frame_restore_pending = false;
         return true;
     }
 
@@ -152,6 +148,11 @@ protected:
         META_FUNCTION_TASK();
         AppBase::OnContextReleased(context);
         m_frames.clear();
+
+        // The frames the pending restore information describes no longer exist
+        m_frame_restore_infos.clear();
+        m_depth_restore_info_opt.reset();
+        m_is_frame_restore_pending = false;
     }
 
     FrameT& GetCurrentFrame()
@@ -169,7 +170,33 @@ protected:
     std::vector<FrameT>& GetFrames() noexcept { return m_frames; }
 
 private:
+    // Re-creates the frame and depth textures released before the render context was resized with the
+    // new frame size and updates them in the settings of the render passes they are attached to
+    void RestoreFrameAndDepthTextures(const std::vector<ResourceRestoreInfo>& frame_restore_infos,
+                                      const Opt<ResourceRestoreInfo>& depth_restore_info_opt,
+                                      const FrameSize& frame_size)
+    {
+        META_FUNCTION_TASK();
+        RestoreDepthTexture(depth_restore_info_opt);
+        for (FrameT& frame : m_frames)
+        {
+            const ResourceRestoreInfo& frame_restore_info = frame_restore_infos[frame.index];
+            frame.screen_texture = GetRenderContext().CreateTexture(Rhi::TextureSettings::ForFrameBuffer(GetRenderContext().GetSettings(), frame.index));
+            frame.screen_texture.RestoreDescriptorViews(frame_restore_info.descriptor_by_view_id);
+            frame.screen_texture.SetName(frame_restore_info.name);
+            frame.screen_pass.Update({
+                GetScreenPassAttachments(frame.screen_texture),
+                frame_size
+            });
+        }
+    }
+
     std::vector<FrameT> m_frames;
+
+    // Textures released by a failed resize, restored by the resize re-applied after it, see Resize()
+    std::vector<ResourceRestoreInfo> m_frame_restore_infos;
+    Opt<ResourceRestoreInfo>         m_depth_restore_info_opt;
+    bool                             m_is_frame_restore_pending = false;
 };
 
 } // namespace Methane::Graphics

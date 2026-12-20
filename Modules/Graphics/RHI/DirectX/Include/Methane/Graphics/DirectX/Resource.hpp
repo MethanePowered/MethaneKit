@@ -171,13 +171,9 @@ protected:
         META_FUNCTION_TASK();
         auto& transfer_cmd_list = dynamic_cast<TransferCommandList&>(GetContext().GetUploadCommandKit().GetListForEncoding());
 
-        // Resources used by command lists of COPY type are required to stay in Common state:
-        // copy queue implicitly promotes them to CopyDest or CopySource state for the time of copy operation
-        // and decays them back to Common state when command lists execution is completed.
-        // Transitioning resource to CopyDest state before copying with COPY type command list makes
-        // DirectX debug layer to report error D3D12_MESSAGE_ID_RESOURCE_BARRIER_MISMATCHING_COMMAND_LIST_TYPE (1334):
-        // "Barrier layout(D3D12_BARRIER_LAYOUT_LEGACY_COPY_DEST) ... does not match expected layout
-        //  (D3D12_BARRIER_LAYOUT_COMMON) using D3D12_COMMAND_LIST_TYPE_COPY command list ... in CopyTextureRegion".
+        // Resources used by the command lists of COPY type have to stay in the Common state, which the copy
+        // queue promotes to CopyDest or CopySource for the time of the copy itself: transitioning them
+        // explicitly is reported by the DirectX debug layer as a mismatching command list type (1334)
         const bool is_copy_cmd_list = transfer_cmd_list.GetNativeCommandList().GetType() == D3D12_COMMAND_LIST_TYPE_COPY;
         const State target_state = is_copy_cmd_list ? State::Common : transfer_state;
         if (GetState() == target_state)

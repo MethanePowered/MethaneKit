@@ -6,17 +6,22 @@ set(METHANE_VERSION_MINOR 8 CACHE STRING "Methane minor version")
 set(METHANE_VERSION_PATCH 2 CACHE STRING "Methane patch version")
 set(METHANE_VERSION_BUILD 0 CACHE STRING "Methane build version")
 
-# Define CMake languages list
-list(APPEND METHANE_LANGUAGES CXX C)
-if(APPLE)
-    list(APPEND METHANE_LANGUAGES OBJCXX)
-endif()
+# Minimum Android API level supported by Methane Kit:
+# Vulkan 1.1 instance, which is created by the Vulkan RHI implementation, is available since Android 9 (API 28)
+set(METHANE_ANDROID_MIN_API_LEVEL 28)
 
 project(METHANE_KIT
         VERSION ${METHANE_VERSION_MAJOR}.${METHANE_VERSION_MINOR}.${METHANE_VERSION_PATCH}.${METHANE_VERSION_BUILD}
         DESCRIPTION "Modern 3D graphics made simple with C++17 cross-platform framework and rendering abstraction API on top of DirectX 12, Metal & Vulkan"
         HOMEPAGE_URL "https://github.com/MethanePowered/MethaneKit"
-        LANGUAGES ${METHANE_LANGUAGES})
+        LANGUAGES CXX C)
+
+# Objective-C++ is enabled only after the project() call, which loads the toolchain file:
+# before it CMake 4 sets APPLE by the host system, so it would be enabled on an Apple host
+# also for cross-compilation to other platforms like Android, where the compiler has no Objective-C++ target
+if(APPLE)
+    enable_language(OBJCXX)
+endif()
 
 if (POLICY CMP0077)
     # CMake option honors normal variables
@@ -41,6 +46,12 @@ if(APPLE)
         # Disable tests build on Apple mobile systems, because they do not support running unbundled executables
         set(DEFAULT_TESTS_BUILD_ENABLED OFF)
     endif()
+endif()
+
+if(ANDROID)
+    # Disable tests build on Android, because cross-compiled test executables can not be run on the build host,
+    # which is required by catch_discover_tests to register Catch2 test cases in CTest
+    set(DEFAULT_TESTS_BUILD_ENABLED OFF)
 endif()
 
 if (CMAKE_BUILD_TYPE EQUAL "Release" OR
@@ -76,6 +87,7 @@ endif()
 
 # Profiling and instrumentation configuration
 option(METHANE_COMMAND_DEBUG_GROUPS_ENABLED "Enable command list debug groups with frame markup" OFF)
+option(METHANE_ANDROID_VALIDATION_LAYERS_ENABLED "Enable packaging of the Khronos Vulkan validation layers to the Debug Android APK packages" OFF)
 option(METHANE_LOGGING_ENABLED              "Enable debug logging" OFF)
 option(METHANE_SCOPE_TIMERS_ENABLED         "Enable low-overhead profiling with scope-timers" OFF)
 option(METHANE_ITT_INSTRUMENTATION_ENABLED  "Enable ITT instrumentation for trace capture with Intel GPA or VTune" OFF)
@@ -101,6 +113,11 @@ if(CMAKE_VERSION VERSION_EQUAL "3.28.2" AND CMAKE_GENERATOR STREQUAL "Unix Makef
     set(METHANE_PRECOMPILED_HEADERS_ENABLED OFF CACHE BOOL "" FORCE)
 endif()
 
+if(ANDROID AND NOT METHANE_GFX_VULKAN_ENABLED)
+    message(STATUS "METHANE Vulkan graphics API is forcibly enabled, because it is the only one supported on Android")
+    set(METHANE_GFX_VULKAN_ENABLED ON CACHE BOOL "" FORCE)
+endif()
+
 if(METHANE_METAL_SHADER_CONVERTER_ENABLED AND NOT METHANE_METAL_ARGUMENT_BUFFERS_ENABLED)
     message(WARNING "METHANE Metal Argument Buffer is forcibly enabled because it is required by Metal Shader Converter")
     set(METHANE_METAL_ARGUMENT_BUFFERS_ENABLED ON CACHE BOOL "" FORCE)
@@ -115,6 +132,13 @@ set(RESOURCES_DIR         "${CMAKE_CURRENT_SOURCE_DIR}/Resources")
 
 # CMake configuration settings
 set(CMAKE_CXX_STANDARD 20)
+
+# Nothing in Methane Kit or in its dependencies declares or imports a C++ module, so that the module scan
+# the Ninja generators enable by default is disabled: CMake 4.5 discovers "import std" as a part of it and
+# resolves the standard library module of the build host, which then fails to compile for an Android target.
+# NOTE: CMAKE_CXX_MODULE_STD alone does not prevent this, the scan itself creates that synthetic target.
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+set(CMAKE_CXX_MODULE_STD OFF)
 set(CTEST_OUTPUT_ON_FAILURE ON)
 set(PARSE_CATCH_TESTS_VERBOSE OFF)
 set(CMAKE_DISABLE_PRECOMPILE_HEADERS OFF)

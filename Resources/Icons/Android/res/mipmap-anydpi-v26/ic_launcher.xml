@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Adaptive launcher icon of a Methane Kit application, used since Android 8 (API 26).
+  The launcher masks the layers below to the icon shape of the device, of which only
+  the central 72dp of the 108dp layer is guaranteed to stay visible, which is why the
+  logo of the foreground layer is drawn inside that safe zone.
+-->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <!-- NOTE: no <monochrome> layer is declared, because a themed icon is tinted from the alpha
+         channel of its drawable alone, which the logo fills with the solid shape of the molecule,
+         so that it would show as a featureless silhouette instead of the logo. -->
+</adaptive-icon>

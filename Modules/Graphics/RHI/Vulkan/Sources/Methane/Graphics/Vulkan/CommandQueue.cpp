@@ -127,6 +127,7 @@ CommandQueue::CommandQueue(const Base::Context& context, Rhi::CommandListType co
     , m_vk_context(dynamic_cast<const IContext&>(context))
     , m_queue_family_index(family_reservation.GetFamilyIndex())
     , m_queue_index(family_reservation.ClaimQueueIndex())
+    , m_vk_queue_mutex(family_reservation.GetQueueMutex(m_queue_index))
     , m_vk_queue(device.GetNativeDevice().getQueue(m_queue_family_index, m_queue_index))
     , m_vk_supported_stage_flags(GetPipelineStageFlagsByQueueFlags(family_properties.queueFlags))
     , m_vk_supported_access_flags(GetAccessFlagsByQueueFlags(family_properties.queueFlags))
@@ -254,12 +255,9 @@ void CommandQueue::ResetWaitForFrameExecution(Data::Index frame_index)
 void CommandQueue::AddWaitForFrameExecution(const Rhi::ICommandListSet& command_list_set)
 {
     META_FUNCTION_TASK();
-    // Execution completed binary semaphore is awaited only by the frame presentation
-    // (see CommandQueue::AddWaitForFrameExecution() and RenderContext::Present()),
-    // so it is created and signalled only for the command list sets rendering a particular frame buffer.
-    // Signalling it for any other command list set (like resource uploading or upload synchronization helper lists)
-    // would leave the binary semaphore signalled forever, because nothing ever waits on it, which is reported
-    // by the validation layer as VUID-vkQueueSubmit-pSignalSemaphores-00067 error on the next execution of the same set.
+    // The execution completed binary semaphore is awaited by the frame presentation alone, so that
+    // signalling it for a command list set which renders no frame buffer would leave it signalled forever
+    // with nothing waiting on it (VUID-vkQueueSubmit-pSignalSemaphores-00067)
     if (GetCommandListType() != Rhi::CommandListType::Render || !command_list_set.GetFrameIndex())
         return;
 
@@ -290,14 +288,10 @@ void CommandQueue::AddWaitForFrameExecution(const Rhi::ICommandListSet& command_
 void CommandQueue::CompleteCommandListSetExecution(Base::CommandListSet& executing_command_list_set)
 {
     META_FUNCTION_TASK();
-    // NOTE: the pending frame wait registered by AddWaitForFrameExecution() is intentionally NOT reset here.
-    // This method is called from the background execution-waiting thread as soon as the command list set
-    // execution fence is signalled, but the execution completed binary semaphore is consumed by the frame
-    // presentation on the main thread (see RenderContext::Present()), which happens independently of that fence.
-    // Resetting the wait here used to drop the semaphore from the presentation wait list whenever the GPU
-    // finished before the main thread reached Present(), leaving the binary semaphore signalled with nothing
-    // ever waiting on it, which the validation layer reports as VUID-vkQueueSubmit-pSignalSemaphores-00067
-    // on the next execution of the same command list set. The wait is reset by Present() once it is consumed.
+    // NOTE: the frame wait registered by AddWaitForFrameExecution() is intentionally NOT reset here, where
+    //       the execution fence is signalled: the semaphore it holds is consumed by Present() on the main
+    //       thread, independently of that fence, and the wait is reset there. Resetting it here would leave
+    //       the semaphore signalled with nothing waiting on it.
     Base::CommandQueueTracking::CompleteCommandListSetExecution(executing_command_list_set);
 }
 

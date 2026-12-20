@@ -37,7 +37,9 @@ target_link_libraries(${TARGET}
         MethaneDataTypes
 )
 
-if (UNIX)
+# NOTE: the Android NDK toolchain also defines UNIX, but the POSIX thread functions are a part of
+#       Bionic libc there, so that no separate pthread library exists to be linked on Android.
+if (UNIX AND NOT ANDROID)
 
     target_link_libraries(${TARGET}
         PRIVATE

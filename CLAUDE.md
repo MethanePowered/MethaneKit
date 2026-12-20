@@ -55,9 +55,41 @@ Or invoke the Catch2 binary directly, selecting a single case by name or a group
 
 Tests never touch a real GPU: they link `MethaneGraphicsRhiNull`/`MethaneGraphicsRhiNullImpl`, the Null RHI backend that exists solely for unit testing.
 
+### Running the applications — required before every commit
+
+Because the unit tests never touch a real GPU, they prove nothing about the rendering code. **Always run
+every application locally with the applications test script and get a clean result before committing and
+pushing a change.** Use [Build/Unix/CI/RunApplicationsTest.sh](Build/Unix/CI/RunApplicationsTest.sh) for
+Linux and macOS and [Build/Android/CI/RunApplicationsTest.sh](Build/Android/CI/RunApplicationsTest.sh)
+for Android, each of which runs every application built in a build directory one by one and fails when
+one of them exits early, crashes or writes a Vulkan error to its output:
+
+```bash
+./Build/Unix/CI/RunApplicationsTest.sh -c Release Build/Output/Ninja-Lin-VK-Default/Build
+```
+
+```bash
+./Build/Android/CI/RunApplicationsTest.sh -c Debug Build/Output/Ninja-And-Sim-VK-Default/Build
+```
+
+Run `--help` for the options; `-i NAME` restricts the run to one application while iterating. The Android
+script starts an emulator of the packages' ABI itself when no device is connected, and shuts it down
+afterwards (`--keep-emulator` keeps it); on an Apple Silicon host only `arm64-v8a` emulator images exist,
+so test the `Ninja-And-VK` presets there. Note that the Android emulator crashes in its own gfxstream host renderer under the continuously rendering
+tutorials, which is not a fault of the change under test — see
+[Modules/Platform/Android/README.md](Modules/Platform/Android/README.md#running-applications-in-the-emulator). Build the
+configuration being tested first, and note that building an application target alone does not repackage
+its Android APK — build the `<Target>Apk` target, or the whole preset, so the package under test is current.
+
+Treat a passing run as necessary but not sufficient: the script only reads what the applications write,
+so enable the Vulkan validation layers when the change touches the graphics code. They are on by default
+in a Debug desktop build, and `METHANE_ANDROID_VALIDATION_LAYERS_ENABLED=ON` packages them into the Debug
+Android APK packages. A change to the RHI needs the run repeated per backend, since only one backend is
+compiled per configuration.
+
 ### Key CMake options
 
-`METHANE_GFX_VULKAN_ENABLED` (default `OFF`) switches Windows/macOS from their native API (DirectX 12 / Metal) to Vulkan; Linux is always Vulkan. Others worth knowing: `METHANE_CHECKS_ENABLED`, `METHANE_LOGGING_ENABLED` (off even in Debug presets — `META_LOG` is compiled out), `METHANE_RHI_PIMPL_INLINE_ENABLED`, `METHANE_TRACY_PROFILING_ENABLED`, `METHANE_ITT_INSTRUMENTATION_ENABLED`, `METHANE_GPU_INSTRUMENTATION_ENABLED`. Full table in [Build/README.md](Build/README.md#cmake-options).
+`METHANE_GFX_VULKAN_ENABLED` (default `OFF`) switches Windows/macOS from their native API (DirectX 12 / Metal) to Vulkan; Linux is always Vulkan. Others worth knowing: `METHANE_CHECKS_ENABLED`, `METHANE_LOGGING_ENABLED` (off even in Debug presets — `META_LOG` is compiled out), `METHANE_RHI_PIMPL_INLINE_ENABLED`, `METHANE_TRACY_PROFILING_ENABLED`, `METHANE_ITT_INSTRUMENTATION_ENABLED`, `METHANE_GPU_INSTRUMENTATION_ENABLED`, `METHANE_ANDROID_VALIDATION_LAYERS_ENABLED`. Full table in [Build/README.md](Build/README.md#cmake-options).
 
 ## Architecture
 
@@ -105,6 +137,17 @@ Tutorials live in [Apps/](Apps) and are declared with `add_methane_application(T
 Note `Apps/02-HelloCube` and `Apps/07-ParallelRendering` each build **two** executables from one directory via a `VARIANT` suffix (e.g. `MethaneHelloCubeSimple` / `MethaneHelloCubeUniforms`).
 
 ## Conventions
+
+### IMPORTANT: keep comments short
+
+A comment is read by a human reviewer, so it must be as short and as simple as the understanding of
+the code allows. Say what the code cannot say itself — why it is written this way — and stop there.
+Keep an inline comment to 1-3 lines and a `NOTE:` block to 3-4 at most; do not retell the call chain,
+the symptom of a bug or the history of a fix, which belong in the commit message or the issue.
+
+A description which is genuinely longer than that belongs in the `README.md` of the module it describes,
+next to its code — [Modules/Platform/Android/README.md](Modules/Platform/Android/README.md) and the other
+module READMEs — with the comment in the code reduced to a sentence pointing at it.
 
 - Namespaces mirror directories: `Methane::Graphics::Vulkan`, `Methane::Data`, `Methane::Platform`, `Methane::Graphics::Rhi`.
 - Platform-specific sources sit in a `Windows/` / `Linux/` / `MacOS/` / `Apple/` subdirectory and are picked up by `get_platform_dir()`; on Apple the extension becomes `.mm`.

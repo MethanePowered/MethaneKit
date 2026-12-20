@@ -181,6 +181,24 @@ jobs:
             add_tracy_app: false
             install_vulkan_sdk: false
 
+          - os: ubuntu-latest
+            name: "Android_VK_Release"
+            config_preset: "Ninja-And-VK-Default"
+            build_preset: "Ninja-And-VK-Release"
+            named_logo: Android
+            run_tests: false
+            add_tracy_app: false
+            install_vulkan_sdk: false
+
+          - os: ubuntu-latest
+            name: "Android_VK_Profile"
+            config_preset: "Ninja-And-VK-Profile"
+            build_preset: "Ninja-And-VK-Profile"
+            named_logo: Android
+            run_tests: false
+            add_tracy_app: true
+            install_vulkan_sdk: false
+
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
 
@@ -195,12 +213,23 @@ jobs:
           fetch-depth: 0
 
       - name: Install Linux prerequisites
-        if: ${{ runner.os == 'Linux' }}
+        if: ${{ runner.os == 'Linux' && !startsWith(matrix.config_preset, 'Ninja-And') }}
         run: ./Build/Unix/CI/InstallLinuxPrerequisites.sh
 
       - name: Install MacOS prerequisites
         if: ${{ matrix.os == 'macos-latest' }}
         run: ./Build/Unix/CI/InstallMacOsPrerequisites.sh
+
+      - name: Install Android prerequisites
+        if: ${{ startsWith(matrix.config_preset, 'Ninja-And') }}
+        run: ./Build/Unix/CI/InstallAndroidPrerequisites.sh
+
+      # NOTE: setup-testspace unpacks its Windows client with "unzip", which is missing from Git Bash
+      #       of the Windows runner images since their 20261207 versions
+      - name: Install unzip for TestSpace
+        if: ${{ github.repository == env.ORIGIN_REPOSITORY && runner.os == 'Windows' }}
+        shell: bash
+        run: command -v unzip || choco install unzip --no-progress -y
 
       - name: Install TestSpace
         if: ${{ github.repository == env.ORIGIN_REPOSITORY }}
@@ -225,6 +254,13 @@ jobs:
       - name: CMake Build Preset ${{ matrix.build_preset }}
         shell: bash
         run: ./Build/Unix/CI/CMakeBuildPreset.sh "${{ matrix.build_preset }}"
+
+      # NOTE: APK packaging is disabled with a warning only, when the Android SDK tools are not found,
+      #       so that an explicit build of an APK target fails the job instead of passing without packages
+      - name: Check Android APK packaging
+        if: ${{ startsWith(matrix.config_preset, 'Ninja-And') }}
+        shell: bash
+        run: ./Build/Unix/CI/CMakeBuildPreset.sh "${{ matrix.build_preset }}" MethaneHelloTriangleApk
 
       - name: Run Unit-Tests on Unix
         if: ${{ matrix.run_tests && runner.os != 'Windows'}}

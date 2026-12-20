@@ -43,6 +43,22 @@ which make modern graphics programming easy and convenient in a platform and API
 
 ![Graphics RHI Interfaces](../../../Docs/Diagrams/MethaneKit_Graphics_RHI.svg)
 
+## Vulkan Command Queue Sharing
+
+The Vulkan specification requires a device to expose a queue family supporting both graphics and compute,
+but never requires more than a single queue in it, while the default device capabilities of Methane ask
+for a render, a transfer and a compute queue, one of each. A device offering fewer queues than that is
+used with its queues shared between the command list types instead of being rejected as incompatible,
+which is what the software rendering device of the Android emulator and the mobile GPUs exposing a single
+queue family need.
+
+`Vulkan::Device::ReserveQueueFamily()` falls back to a family with no free queues left and hands the same
+queue index out again, counting the shared claims separately from the free ones in
+[Vulkan/Device.h](Vulkan/Include/Methane/Graphics/Vulkan/Device.h). Because `vkQueueSubmit` and
+`vkQueuePresentKHR` require their queue to be synchronized externally, the command queues sharing one
+Vulkan queue serialize their submissions with the mutex kept per queue index by the reservation, which
+outlives every command queue using it.
+
 ## Unit Tests Coverage
 
 See [Graphics RHI Tests description](/Tests/Graphics/RHI/README.md) for details on unit tests coverage.
